@@ -1,4 +1,4 @@
-#include "js.h"
+#include "action_runner.h"
 
 JSONVar loadDefaultItemsJson() {
   return JSON.parse(F(R"(
@@ -307,13 +307,13 @@ std::unique_ptr<Bindable> buildSlotCommand(JSONVar json) {
 
 
 bool DelayAction::exec() {
-  if (end_ == 0) {
-    end_ = millis() + delay_;
+  if (endTimeMs_ == 0) {
+    endTimeMs_ = millis() + durationMs_;
     return false;
   }
 
-  if (end_ < millis()) {
-    end_ = 0;
+  if (endTimeMs_ < millis()) {
+    endTimeMs_ = 0;
     return true;
   }
 
@@ -357,14 +357,14 @@ void MacroCommand::cancel() {
   isActive_ = false;
 }
 
-void MacroCommand::desc() {
+void MacroCommand::printDescription() {
   if (name_ != "") {
     Serial.print("macro: ");
     Serial.print(name_);
   } else if (1 <= size_) {
-    actions_[0]->desc();
+    actions_[0]->printDescription();
   } else {
-    Serial.print("nope");
+    Serial.print("none");
   }
 }
 
@@ -432,7 +432,7 @@ void ButtonAssign::cancel() {
   }
 }
 
-void ButtonAssign::desc() {
+void ButtonAssign::printDescription() {
   Serial.print("button: ");
   switch (type_) {
     case ButtonType::Char:
@@ -455,7 +455,7 @@ void SlotList::loadJson(JSONVar &json) {
     return;
   }
 
-#ifdef JS_DEBUG
+#ifdef ACTION_RUNNER_DEBUG
   Serial.print("loading json size_ = ");
   Serial.println(size_);
 #endif
@@ -464,7 +464,7 @@ void SlotList::loadJson(JSONVar &json) {
     JSONVar jslot = json[i];
     if (JSON.typeof(jslot) != "null") {
 
-#ifdef JS_DEBUG
+#ifdef ACTION_RUNNER_DEBUG
       Serial.print("loading slot ");
       Serial.println(i);
       Serial.println(JSON.stringify(jslot));
@@ -473,7 +473,7 @@ void SlotList::loadJson(JSONVar &json) {
       slots_[i] = buildSlotCommand(jslot);
     } else {
 
-#ifdef JS_DEBUG
+#ifdef ACTION_RUNNER_DEBUG
       Serial.print("null slot ");
       Serial.println(i);
       Serial.println(JSON.stringify(jslot));
@@ -500,11 +500,11 @@ bool SlotList::update() {
 }
 
 
-void SlotList::onPress(size_t i) {
+void SlotList::onPress(size_t slotIndex) {
 
-#ifdef JS_DEBUG
+#ifdef ACTION_RUNNER_DEBUG
   Serial.print("slot list onpress ");
-  Serial.println(i);
+  Serial.println(slotIndex);
 
   Serial.print("executing ");
   Serial.println(executing_);
@@ -512,22 +512,22 @@ void SlotList::onPress(size_t i) {
 
   // 実行中のマクロがある場合は何もしない
   if (executing_) return;
-  if (size_ <= i) return;
+  if (size_ <= slotIndex) return;
 
-  if (slots_[i] != nullptr) {
-    slots_[i]->onPress();
+  if (slots_[slotIndex] != nullptr) {
+    slots_[slotIndex]->onPress();
     executing_ = true;
   }
 }
-void SlotList::onRelease(size_t i) {
-  if (size_ <= i) return;
-  if (slots_[i] != nullptr) {
-    slots_[i]->onRelease();
+void SlotList::onRelease(size_t slotIndex) {
+  if (size_ <= slotIndex) return;
+  if (slots_[slotIndex] != nullptr) {
+    slots_[slotIndex]->onRelease();
   }
 }
 
 void SlotList::cancel() {
-#ifdef JS_DEBUG
+#ifdef ACTION_RUNNER_DEBUG
   Serial.println("slotlist cancel ");
 #endif
   for (size_t i = 0; i < size_; i++) {
@@ -540,12 +540,12 @@ void SlotList::cancel() {
   executing_ = false;
 }
 
-void SlotList::desc() {
+void SlotList::printDescription() {
   for (int i = 0; i < size_; i++) {
     Serial.print("slot[");
     Serial.print(i + 1);
     Serial.print("] = ");
-    slots_[i]->desc();
+    slots_[i]->printDescription();
     Serial.println();
   }
 }

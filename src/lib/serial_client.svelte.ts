@@ -1,6 +1,6 @@
 import {
   isSlotList,
-  SLOTS_DEFAULT,
+  DEFAULT_SLOTS,
   type SlotList,
 } from "./types";
 
@@ -23,12 +23,12 @@ class LineBreakTransformer implements Transformer<string, string> {
   }
 }
 
-export class OkSerial {
+export class SerialClient {
   ports: SerialPort[] = $state.raw([]);
   currentPort: SerialPort | null = $state.raw(null);
   message: string = $state("");
   slots: SlotList | null = $state(null);
-  editingSlots: SlotList = $state(SLOTS_DEFAULT);
+  editingSlots: SlotList = $state(DEFAULT_SLOTS);
   edited: boolean = $state(false);
   writer: WritableStreamDefaultWriter<string> | null = null;
 
@@ -36,8 +36,8 @@ export class OkSerial {
 
   async reloadPorts() {
     if (!navigator.serial) return;
-    const v = await navigator.serial.getPorts();
-    this.ports = v;
+    const ports = await navigator.serial.getPorts();
+    this.ports = ports;
   }
 
   async requestPort() {
@@ -75,7 +75,7 @@ export class OkSerial {
       while (true) {
         const { value, done } = await reader.read();
         if (value) {
-          this.onRecieve(value);
+          this.onReceive(value);
         }
         if (done) {
           reader.releaseLock();
@@ -117,15 +117,15 @@ export class OkSerial {
     this.closer = null;
   }
 
-  async onRecieve(line: string) {
+  async onReceive(line: string) {
     console.log("> " + line);
     if (!line.startsWith("[") && !line.startsWith("{")) {
       return;
     }
     try {
-      const j = JSON.parse(line);
-      if (isSlotList(j)) {
-        this.slots = j;
+      const parsed = JSON.parse(line);
+      if (isSlotList(parsed)) {
+        this.slots = parsed;
       } else {
         console.log("invalid items");
         this.slots = null;
@@ -147,14 +147,14 @@ export class OkSerial {
   async requestList() {
     if (this.currentPort === null) return null;
     this.message = "reading list";
-    const r = await this.send("list_json\n");
+    await this.send("list_json\n");
   }
 
   loadSlotsToEditing() {
     if (this.slots) {
-      const d = $state.snapshot(this.slots);
-      if (isSlotList(d)) {
-        this.editingSlots = d;
+      const snapshot = $state.snapshot(this.slots);
+      if (isSlotList(snapshot)) {
+        this.editingSlots = snapshot;
         this.edited = false;
       }
     }
@@ -162,8 +162,8 @@ export class OkSerial {
 
   async saveSlotsFromEditing() {
     if (this.slots) {
-      const b = JSON.stringify(this.editingSlots);
-      await this.send(`set_json ${b}\n`);
+      const jsonPayload = JSON.stringify(this.editingSlots);
+      await this.send(`set_json ${jsonPayload}\n`);
       await delay(100);
       await this.send("list_json\n");
       // list_jsonの結果でthis.slotsが更新される
@@ -172,17 +172,17 @@ export class OkSerial {
 
   updateEditing(value: string) {
     try {
-      const v = JSON.parse(value);
-      this.editingSlots = v;
+      const parsed = JSON.parse(value);
+      this.editingSlots = parsed;
       this.edited = this.isDirty();
     } catch { }
   }
 
   isDirty() {
     if (this.slots) {
-      const a = JSON.stringify(this.slots);
-      const b = JSON.stringify(this.editingSlots);
-      return a != b;
+      const currentJson = JSON.stringify(this.slots);
+      const editingJson = JSON.stringify(this.editingSlots);
+      return currentJson != editingJson;
     }
     return false;
   }

@@ -5,8 +5,8 @@
 #include <Arduino_JSON.h>
 #include <LittleFS.h>
 
-#include "keydefs.h"
-#include "js.h"
+#include "board_config.h"
+#include "action_runner.h"
 #include "SerialReader.h"
 
 const String FILE_PATH = "/j.json";
@@ -34,7 +34,7 @@ void setup() {
 
   keypad.addEventListener(keypadEvent);
 
-  load();
+  loadConfig();
 }
 
 void loop() {
@@ -106,7 +106,7 @@ void handleCommand(String &command) {
   } else if (command == "list_json") {
     listJson();
   } else if (command == "init") {
-    init();
+    resetConfig();
   } else if (command == "help") {
     help();
   }
@@ -122,7 +122,7 @@ void set(String &command) {
     return;
   }
 
-  JSONVar json = loadFile();
+  JSONVar json = loadConfigFile();
 
   if (command.length() < 7) {
     json[slot] = "";
@@ -140,23 +140,23 @@ void set(String &command) {
   }
 
   slotList.loadJson(json);
-  saveFile(json);
+  saveConfigFile(json);
 }
 
 void setJson(String &command) {
   String json_str = command.substring(9);
   JSONVar json = JSON.parse(json_str);
 
-  String res = validateJsonVar(json);
+  String res = validateConfigJson(json);
   if (res.equals("ok")) {
     slotList.loadJson(json);
-    saveFile(json);
+    saveConfigFile(json);
   }
   Serial.println(res);
 }
 
-String validateJsonVar(JSONVar &j) {
-  if (JSON.typeof(j) != "array") {
+String validateConfigJson(JSONVar &json) {
+  if (JSON.typeof(json) != "array") {
     return "JSONのルート要素は配列である必要があります。";
   }
 
@@ -164,7 +164,7 @@ String validateJsonVar(JSONVar &j) {
 }
 
 void list() {
-  slotList.desc();
+  slotList.printDescription();
 }
 
 void listJson() {
@@ -179,22 +179,22 @@ void listJson() {
   f.close();
 }
 
-void init() {
+void resetConfig() {
   JSONVar json = loadDefaultItemsJson();
   slotList.loadJson(json);
-  saveFile(json);
+  saveConfigFile(json);
 }
 
-void load() {
-  JSONVar json = loadFile();
+void loadConfig() {
+  JSONVar json = loadConfigFile();
   if (JSON.typeof(json) == "array") {
     slotList.loadJson(json);
   } else {
-    init();
+    resetConfig();
   }
 }
 
-JSONVar loadFile() {
+JSONVar loadConfigFile() {
   File f = LittleFS.open(FILE_PATH, "r");
 
   if (!f || !f.available()) {
@@ -210,7 +210,7 @@ JSONVar loadFile() {
   return JSON.parse(json_str);
 }
 
-void saveFile(JSONVar &json) {
+void saveConfigFile(JSONVar &json) {
   File f = LittleFS.open(FILE_PATH, "w");
 
   if (!f) {
@@ -224,7 +224,7 @@ void saveFile(JSONVar &json) {
 
 void help() {
   Serial.println(F(R"(
-OkeyPad v0.2.0
+ok_keypad v0.2.0
 commands
 - list :現在のボタン割り当てを表示します。
 - set [slot] [text] :slot番号が押されたときにtextを印字するように設定します。

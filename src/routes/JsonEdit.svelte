@@ -21,7 +21,7 @@
   if (browser) {
     onMount(async () => {
       monaco = (await import("./monaco")).default;
-      const modelUri = monaco.Uri.parse("a://okeypad.config.json");
+      const modelUri = monaco.Uri.parse("a://ok_keypad.config.json");
       monaco.languages.json.jsonDefaults.setDiagnosticsOptions({
         validate: true,
         schemas: [

@@ -1,5 +1,5 @@
-#ifndef OK_KEY_DEFS_H
-#define OK_KEY_DEFS_H
+#ifndef OK_BOARD_CONFIG_H
+#define OK_BOARD_CONFIG_H
 
 //----------------------------------------//
 // AE_KEYPAD4X3   ------   Arduino UNO    //

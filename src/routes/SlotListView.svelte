@@ -4,7 +4,6 @@
 
   let { slotlist, draggable }: { slotlist: SlotList, draggable: boolean } = $props();
 
-  let dtext = $state("");
   let draggingIndex = 0;
 
   function calcDropIndex(
@@ -35,7 +34,6 @@
   }
 </script>
 
-<p>{dtext}</p>
 <ol>
   {#each slotlist as slot, i}
     {@const drag = (
@@ -44,8 +42,8 @@
       },
     ) => {
       if (e.dataTransfer) {
-        const tidx = calcDropIndex(draggingIndex, i, e);
-        if (tidx != -1) {
+        const targetIndex = calcDropIndex(draggingIndex, i, e);
+        if (targetIndex != -1) {
           e.preventDefault();
           e.dataTransfer.dropEffect = "move";
         }
@@ -64,11 +62,11 @@
       ondragover={drag}
       ondrop={(e) => {
         if (e.dataTransfer) {
-          const tidx = calcDropIndex(draggingIndex, i, e);
-          if (tidx != -1) {
+          const targetIndex = calcDropIndex(draggingIndex, i, e);
+          if (targetIndex != -1) {
             e.preventDefault();
-            const m = slotlist.splice(draggingIndex, 1)[0];
-            slotlist.splice(tidx, 0, m);
+            const movedSlot = slotlist.splice(draggingIndex, 1)[0];
+            slotlist.splice(targetIndex, 0, movedSlot);
 
             e.dataTransfer.dropEffect = "move";
           }

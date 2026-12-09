@@ -1,5 +1,5 @@
-#ifndef OK_JS_H
-#define OK_JS_H
+#ifndef OK_ACTION_RUNNER_H
+#define OK_ACTION_RUNNER_H
 
 #include <Arduino_JSON.h>
 #include <Mouse.h>
@@ -8,7 +8,7 @@
 
 JSONVar loadDefaultItemsJson();
 
-#define JS_DEBUGx
+#define ACTION_RUNNER_DEBUG
 
 uint8_t parseKeyLabel(const String &value);
 const char *getKeyLabel(int key);
@@ -27,13 +27,13 @@ public:
   virtual void cancel(){};
 
   // このオブジェクトの概要をコンソールに表示する
-  virtual void desc() {
-    Serial.print("nope");
+  virtual void printDescription() {
+    Serial.print("none");
   };
 
   // 派生クラスのリソースが正しく開放されるために必要
   virtual ~Executable() {
-#ifdef JS_DEBUG
+#ifdef ACTION_RUNNER_DEBUG
     Serial.print("x");
 #endif
   }
@@ -61,7 +61,7 @@ public:
     return true;
   }
 
-  void desc() override {
+  void printDescription() override {
     Serial.print("type: ");
     Serial.print(msg_);
   }
@@ -81,7 +81,7 @@ public:
     return true;
   }
 
-  void desc() override {
+  void printDescription() override {
     Serial.print("tap: ");
     Serial.print((char)key_);
   }
@@ -101,7 +101,7 @@ public:
     return true;
   }
 
-  void desc() override {
+  void printDescription() override {
     Serial.print("tap id: ");
     Serial.print(getKeyLabel(key_));
   }
@@ -126,7 +126,7 @@ public:
     Keyboard.release(key_);
   }
 
-  void desc() override {
+  void printDescription() override {
     Serial.print("press: ");
     Serial.print((char)key_);
   }
@@ -150,7 +150,7 @@ public:
     Keyboard.releaseID(key_);
   }
 
-  void desc() override {
+  void printDescription() override {
     Serial.print("press id: ");
     Serial.print(getKeyLabel(key_));
   }
@@ -170,7 +170,7 @@ public:
     return true;
   }
 
-  void desc() override {
+  void printDescription() override {
     Serial.print("release: ");
     Serial.print((char)key_);
   }
@@ -190,7 +190,7 @@ public:
     return true;
   }
 
-  void desc() override {
+  void printDescription() override {
     Serial.print("release id: ");
     Serial.print(getKeyLabel(key_));
   }
@@ -206,7 +206,7 @@ public:
     return true;
   }
 
-  void desc() override {
+  void printDescription() override {
     Serial.print("release all");
   }
 };
@@ -226,7 +226,7 @@ public:
     return true;
   }
 
-  void desc() override {
+  void printDescription() override {
     Serial.printf("move: %d %d", x_, y_);
   }
 };
@@ -245,7 +245,7 @@ public:
     return true;
   }
 
-  void desc() override {
+  void printDescription() override {
     Serial.print("click: ");
     Serial.print(key_);
   }
@@ -254,23 +254,23 @@ public:
 
 class DelayAction : public Executable {
 private:
-  unsigned long delay_;
-  unsigned long end_;
+  unsigned long durationMs_;
+  unsigned long endTimeMs_;
 
 public:
   DelayAction(unsigned long ms)
-    : delay_{ ms }, end_{ 0 } {
+    : durationMs_{ ms }, endTimeMs_{ 0 } {
   }
 
   bool exec() override;
 
   void cancel() override {
-    end_ = 0;
+    endTimeMs_ = 0;
   }
 
-  void desc() override {
+  void printDescription() override {
     Serial.print("delay: ");
-    Serial.print(delay_);
+    Serial.print(durationMs_);
   }
 };
 
@@ -318,7 +318,7 @@ public:
 
   void cancel() override;
 
-  void desc() override;
+  void printDescription() override;
 };
 
 enum class ButtonType {
@@ -340,7 +340,7 @@ public:
   bool isActive() override;
   bool exec() override;
   void cancel() override;
-  void desc() override;
+  void printDescription() override;
 };
 
 class SlotList {
@@ -358,11 +358,11 @@ public:
   void loadJson(JSONVar &json);
 
   bool update();
-  void onPress(size_t index);
-  void onRelease(size_t index);
+  void onPress(size_t slotIndex);
+  void onRelease(size_t slotIndex);
   void cancel();
 
-  void desc();
+  void printDescription();
 };
 
 bool isMacroCommand(JSONVar json);

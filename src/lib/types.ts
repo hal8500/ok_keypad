@@ -284,11 +284,11 @@ export function isDelayAction(obj: any): obj is DelayAction {
   return "delay" in obj && typeof obj.delay == "number";
 }
 
-export function isMouseClickActionAction(obj: any): obj is MouseClickAction {
+export function isMouseClickAction(obj: any): obj is MouseClickAction {
   return "click" in obj && typeof obj.click == "string";
 }
 
-export function isMouseMoveActionAction(obj: any): obj is MouseMoveAction {
+export function isMouseMoveAction(obj: any): obj is MouseMoveAction {
   if ("move" in obj && typeof obj.move == "object") {
     if (typeof obj.move.x == "number" && typeof obj.move.y == "number") {
       return true;
@@ -329,7 +329,7 @@ export function isSingleActions(obj: any): obj is SingleActions {
   if (typeof obj == "string") return true;
   if (isTypeAction(obj)) return true;
   if (isButtonAssign(obj)) return true;
-  if (isMouseClickActionAction(obj)) return true;
+  if (isMouseClickAction(obj)) return true;
   return false;
 }
 
@@ -341,8 +341,8 @@ export function isMacroActions(obj: any): obj is MacroActions {
   if (isPressAction(obj)) return true;
   if (isReleaseAction(obj)) return true;
   if (isDelayAction(obj)) return true;
-  if (isMouseClickActionAction(obj)) return true;
-  if (isMouseMoveActionAction(obj)) return true;
+  if (isMouseClickAction(obj)) return true;
+  if (isMouseMoveAction(obj)) return true;
   return false;
 }
 
@@ -368,10 +368,10 @@ export function explainAction(action: Actions) {
   if (isDelayAction(action)) {
     return { name: "delay", arg: action.delay, type: "ms" };
   }
-  if (isMouseClickActionAction(action)) {
+  if (isMouseClickAction(action)) {
     return { name: "click", arg: action.click, type: "mouse" };
   }
-  if (isMouseMoveActionAction(action)) {
+  if (isMouseMoveAction(action)) {
     return {
       name: "move",
       arg: `(${action.move.x}, ${action.move.y})`,
@@ -384,7 +384,7 @@ export function explainAction(action: Actions) {
   return { name: "unknown", arg: "", type: "" };
 }
 
-export const SLOTS_DEFAULT: SlotList = [
+export const DEFAULT_SLOTS: SlotList = [
   {
     "type": "hello world"
   },
