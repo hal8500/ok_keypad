@@ -3,7 +3,7 @@
 
 #include <Arduino_JSON.h>
 #include <Mouse.h>
-#include "KeyboardPico.h"
+#include "keyboard_jp.h"
 #include <memory>
 
 JSONVar loadDefaultItemsJson();
