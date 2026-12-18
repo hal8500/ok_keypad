@@ -84,4 +84,11 @@
     border-radius: 5px;
     padding: 0 0.3em;
   }
+  .led {
+    border: solid 1px #5a438a;
+    background-color: #f0eaff;
+    color: #3d2273;
+    border-radius: 4px;
+    padding: 0 0.35em;
+  }
 </style>

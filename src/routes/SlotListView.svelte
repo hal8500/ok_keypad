@@ -1,9 +1,23 @@
 <script lang="ts">
+  import {
+    DEFAULT_DEVICE_TYPE,
+    getDeviceProfile,
+    type DeviceType,
+  } from "$lib/device_profiles";
   import type { SlotList } from "$lib/types";
   import SlotView from "./SlotView.svelte";
 
-  let { slotlist, draggable }: { slotlist: SlotList, draggable: boolean } = $props();
+  let {
+    slotlist,
+    draggable,
+    deviceType = DEFAULT_DEVICE_TYPE,
+  }: {
+    slotlist: SlotList;
+    draggable: boolean;
+    deviceType?: DeviceType;
+  } = $props();
 
+  let profile = $derived(getDeviceProfile(deviceType));
   let draggingIndex = 0;
 
   function calcDropIndex(
@@ -73,8 +87,12 @@
         }
       }}
     >
-      <span class="mark">Button {i + 1}</span>
-      <div class="slot_body"><SlotView {slot}></SlotView></div>
+      <span class={["mark", i >= profile.slotCount && "unused"]}
+        >{profile.slotLabels[i] ?? `Slot ${i + 1}`}</span
+      >
+      <div class={["slot_body", i >= profile.slotCount && "unused"]}>
+        <SlotView {slot}></SlotView>
+      </div>
     </li>
   {/each}
 </ol>
@@ -104,5 +122,9 @@
     border-left: none;
     border-radius: 0px 4px 4px 0px;
     padding: 1px 8px;
+  }
+
+  .unused {
+    opacity: 0.55;
   }
 </style>

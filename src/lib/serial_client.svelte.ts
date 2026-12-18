@@ -1,7 +1,11 @@
 import {
-  isSlotList,
-  DEFAULT_SLOTS,
-  type SlotList,
+  DEFAULT_DEVICE_TYPE,
+  type DeviceType,
+} from "./device_profiles";
+import {
+  createDefaultConfig,
+  normalizeConfig,
+  type DeviceConfig,
 } from "./types";
 
 class LineBreakTransformer implements Transformer<string, string> {
@@ -27,8 +31,8 @@ export class SerialClient {
   ports: SerialPort[] = $state.raw([]);
   currentPort: SerialPort | null = $state.raw(null);
   message: string = $state("");
-  slots: SlotList | null = $state(null);
-  editingSlots: SlotList = $state(DEFAULT_SLOTS);
+  deviceConfig: DeviceConfig | null = $state(null);
+  editingConfig: DeviceConfig = $state(createDefaultConfig(DEFAULT_DEVICE_TYPE));
   edited: boolean = $state(false);
   writer: WritableStreamDefaultWriter<string> | null = null;
 
@@ -112,7 +116,7 @@ export class SerialClient {
     }
     this.currentPort = null;
     this.writer = null;
-    this.slots = null;
+    this.deviceConfig = null;
     this.edited = false;
     this.closer = null;
   }
@@ -124,16 +128,17 @@ export class SerialClient {
     }
     try {
       const parsed = JSON.parse(line);
-      if (isSlotList(parsed)) {
-        this.slots = parsed;
+      const normalized = normalizeConfig(parsed, this.editingConfig.deviceType);
+      if (normalized) {
+        this.deviceConfig = normalized;
       } else {
         console.log("invalid items");
-        this.slots = null;
+        this.deviceConfig = null;
       }
     } catch (e) {
       console.log("failed to parse");
       console.log(e);
-      this.slots = null;
+      this.deviceConfig = null;
     }
     this.edited = this.isDirty();
   }
@@ -150,38 +155,55 @@ export class SerialClient {
     await this.send("list_json\n");
   }
 
-  loadSlotsToEditing() {
-    if (this.slots) {
-      const snapshot = $state.snapshot(this.slots);
-      if (isSlotList(snapshot)) {
-        this.editingSlots = snapshot;
+  loadConfigToEditing() {
+    if (this.deviceConfig) {
+      const snapshot = $state.snapshot(this.deviceConfig);
+      const normalized = normalizeConfig(snapshot, this.editingConfig.deviceType);
+      if (normalized) {
+        this.editingConfig = normalized;
         this.edited = false;
       }
     }
   }
 
-  async saveSlotsFromEditing() {
-    if (this.slots) {
-      const jsonPayload = JSON.stringify(this.editingSlots);
+  async saveConfigFromEditing() {
+    if (this.deviceConfig) {
+      // TODO(step 5): ファームウェア側がv2 DeviceConfigのルートオブジェクトに対応したら editingConfig 全体を送る
+      const jsonPayload = JSON.stringify(this.editingConfig.slots);
       await this.send(`set_json ${jsonPayload}\n`);
       await delay(100);
       await this.send("list_json\n");
-      // list_jsonの結果でthis.slotsが更新される
+      // list_jsonの結果でthis.deviceConfigが更新される
     }
   }
 
-  updateEditing(value: string) {
+  setDeviceType(deviceType: DeviceType) {
+    this.editingConfig.deviceType = deviceType;
+    this.edited = this.isDirty();
+  }
+
+  updateEditing(value: string): string | null {
+    let parsed: unknown;
     try {
-      const parsed = JSON.parse(value);
-      this.editingSlots = parsed;
-      this.edited = this.isDirty();
-    } catch { }
+      parsed = JSON.parse(value);
+    } catch (e) {
+      return e instanceof Error ? `JSONの構文エラー: ${e.message}` : "JSONの構文が正しくありません。";
+    }
+
+    const normalized = normalizeConfig(parsed, this.editingConfig.deviceType);
+    if (!normalized) {
+      return "設定JSONの形式が不正です（version: 2, deviceType, slots が必要です）。";
+    }
+
+    this.editingConfig = normalized;
+    this.edited = this.isDirty();
+    return null;
   }
 
   isDirty() {
-    if (this.slots) {
-      const currentJson = JSON.stringify(this.slots);
-      const editingJson = JSON.stringify(this.editingSlots);
+    if (this.deviceConfig) {
+      const currentJson = JSON.stringify(this.deviceConfig);
+      const editingJson = JSON.stringify(this.editingConfig);
       return currentJson != editingJson;
     }
     return false;

@@ -1,5 +1,10 @@
 <script lang="ts">
+  import {
+    DEVICE_PROFILES,
+    type DeviceType,
+  } from "$lib/device_profiles";
   import { SerialClient } from "$lib/serial_client.svelte";
+  import { validateConfigForDevice } from "$lib/types";
   import { onMount, onDestroy } from "svelte";
   import JsonEdit from "./JsonEdit.svelte";
   import SlotListView from "./SlotListView.svelte";
@@ -7,6 +12,7 @@
   const serialClient = new SerialClient();
   let showEditor = $state(false);
   let dialog: HTMLDialogElement;
+  let editingWarnings = $derived(validateConfigForDevice(serialClient.editingConfig));
 
   async function connect(port: SerialPort) {
     try {
@@ -72,10 +78,10 @@
 
 <hr />
 <div class="menu">
-  <button disabled={serialClient.slots == null} onclick={() => serialClient.loadSlotsToEditing()}
+  <button disabled={serialClient.deviceConfig == null} onclick={() => serialClient.loadConfigToEditing()}
     >▶ 機器の設定を取り込む</button
   >
-  <button disabled={serialClient.slots == null} onclick={() => serialClient.saveSlotsFromEditing()}
+  <button disabled={serialClient.deviceConfig == null} onclick={() => serialClient.saveConfigFromEditing()}
     >◀ 設定を機器に書き込む</button
   >
   <button
@@ -86,19 +92,45 @@
   >
     JSON編集
   </button>
+  <label class="device-select">
+    デバイス種別:
+    <select
+      value={serialClient.editingConfig.deviceType}
+      onchange={(e) => serialClient.setDeviceType(e.currentTarget.value as DeviceType)}
+    >
+      {#each Object.values(DEVICE_PROFILES) as profile}
+        <option value={profile.type}>{profile.displayName} ({profile.type})</option>
+      {/each}
+    </select>
+  </label>
 </div>
+{#if editingWarnings.length > 0}
+  <ul class="warnings">
+    {#each editingWarnings as warning}
+      <li>{warning}</li>
+    {/each}
+  </ul>
+{/if}
 <div class="container">
   <div class="item">
     <h2>現在のボタン設定</h2>
-    {#if serialClient.slots}
-      <SlotListView slotlist={serialClient.slots} draggable={false} />
+    {#if serialClient.deviceConfig}
+      <SlotListView
+        slotlist={serialClient.deviceConfig.slots}
+        deviceType={serialClient.deviceConfig.deviceType}
+        draggable={false}
+      />
     {:else}
       <p>未接続</p>
     {/if}
   </div>
   <div class="item">
     <h2>編集中の設定</h2>
-    <SlotListView slotlist={serialClient.editingSlots} draggable={true} />
+    <SlotListView
+      slotlist={serialClient.editingConfig.slots}
+      deviceType={serialClient.editingConfig.deviceType}
+      draggable={true}
+    />
   </div>
 </div>
 
@@ -113,11 +145,13 @@
 >
   {#if showEditor}
     <JsonEdit
-      editingSlots={serialClient.editingSlots}
+      editingConfig={serialClient.editingConfig}
       onsave={(value) => {
-        serialClient.updateEditing(value);
-        dialog.close();
-        // TODO: valueが正しい形式でない場合の処理
+        const error = serialClient.updateEditing(value);
+        if (!error) {
+          dialog.close();
+        }
+        return error;
       }}
       oncancel={() => {
         dialog.close();
@@ -134,6 +168,21 @@
   .menu {
     margin: 1px;
     padding: 5px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+  .device-select {
+    margin-left: 8px;
+  }
+  .warnings {
+    margin: 6px 5px;
+    padding: 8px 12px 8px 28px;
+    background-color: #fff8e1;
+    border: 1px solid #f0c36d;
+    border-radius: 5px;
+    color: #6b4c00;
   }
   .item {
     flex-grow: 1;

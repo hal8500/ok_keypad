@@ -5,16 +5,17 @@
   let editor: Monaco.editor.IStandaloneCodeEditor;
   let monaco: typeof Monaco;
   let editorContainer: HTMLElement;
-  import schema from "$lib/slotlist_schema.json";
-  import type { SlotList } from "$lib/types";
+  let errorMessage: string | null = $state(null);
+  import schema from "$lib/config_schema.json";
+  import type { DeviceConfig } from "$lib/types";
 
   let {
-    editingSlots,
+    editingConfig,
     onsave,
     oncancel,
   }: {
-    editingSlots: SlotList;
-    onsave: (value: string) => void;
+    editingConfig: DeviceConfig;
+    onsave: (value: string) => string | null;
     oncancel: () => void;
   } = $props();
 
@@ -36,32 +37,51 @@
         theme: "vs-dark",
       });
       const model = monaco.editor.createModel(
-        JSON.stringify(editingSlots, null, 2),
+        JSON.stringify(editingConfig, null, 2),
         "json",
         modelUri
       );
+      model.onDidChangeContent(() => {
+        errorMessage = null;
+      });
       editor.setModel(model);
     });
 
     onDestroy(() => {
-      editor.getValue();
       monaco?.editor.getModels().forEach((model) => model.dispose());
       editor?.dispose();
     });
   }
+
+  function handleSave() {
+    if (!editor) return;
+    errorMessage = onsave(editor.getValue());
+  }
 </script>
 
 <nav>
-  <span>ボタン設定</span>
+  <span>設定JSON編集 (v2)</span>
   <div>
-    <button onclick={() => onsave(editor.getValue())}>保存</button>
+    <button onclick={handleSave}>保存</button>
     <button onclick={() => oncancel()}>キャンセル</button>
   </div>
 </nav>
+{#if errorMessage}
+  <p class="error-banner">{errorMessage}</p>
+{/if}
 <div class="container" bind:this={editorContainer}></div>
 <div></div>
 
 <style>
+  .error-banner {
+    margin: 0 0 10px 0;
+    padding: 8px 12px;
+    border-radius: 4px;
+    background-color: #5a1d1d;
+    color: #ffd4d4;
+    border: 1px solid #f48771;
+    font-size: 0.9rem;
+  }
   .container {
     width: 100%;
     height: calc(100vh - 180px);

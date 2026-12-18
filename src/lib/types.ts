@@ -1,3 +1,10 @@
+import {
+  DEFAULT_DEVICE_TYPE,
+  getDeviceProfile,
+  isDeviceType,
+  type DeviceType,
+} from "./device_profiles";
+
 export type KeyIds =
   | "LEFT_CTRL"
   | "LEFT_SHIFT"
@@ -221,10 +228,68 @@ export type ButtonMouseAssign = {
 } & Commentable;
 
 
+export const LED_PRESET_COLORS = [
+  "on",
+  "off",
+  "red",
+  "green",
+  "blue",
+  "yellow",
+  "cyan",
+  "magenta",
+  "white",
+] as const;
+
+export type LedPresetColor = (typeof LED_PRESET_COLORS)[number];
+
+export type LedRgbColor = {
+  /**
+   * 赤 (0〜255)
+   * @minimum 0
+   * @maximum 255
+   */
+  r: number;
+  /**
+   * 緑 (0〜255)
+   * @minimum 0
+   * @maximum 255
+   */
+  g: number;
+  /**
+   * 青 (0〜255)
+   * @minimum 0
+   * @maximum 255
+   */
+  b: number;
+};
+
+/**
+ * LEDの点灯・消灯やプリセット色を指定します
+ */
+export type LedPresetAction = {
+  /**
+   * LEDの点灯・消灯やプリセット色を指定します
+   */
+  led: LedPresetColor;
+} & Commentable;
+
+/**
+ * フルカラーLEDの色をRGB値(0〜255)で指定します
+ */
+export type LedRgbAction = {
+  /**
+   * フルカラーLEDの色をRGB値(0〜255)で指定します
+   */
+  led: LedRgbColor;
+} & Commentable;
+
+export type LedAction = LedPresetAction | LedRgbAction;
+
 export type SingleActions =
   | TypeAction
   | ButtonAssign
   | ButtonIdAssign
+  | ButtonMouseAssign
   | string
   | MouseClickAction;
 
@@ -240,6 +305,8 @@ export type MacroActions =
   | DelayAction
   | MouseClickAction
   | MouseMoveAction
+  | LedPresetAction
+  | LedRgbAction
   | string
   | number;
 
@@ -264,49 +331,84 @@ export type Actions = SingleActions | MacroActions;
 export type SlotCommand = SingleActions | MacroCommand | MacroActions[];
 export type SlotList = SlotCommand[];
 
-export function isTypeAction(obj: any): obj is TypeAction {
-  return "type" in obj && typeof obj.type == "string";
+export const CONFIG_VERSION = 2 as const;
+
+export type DeviceConfig = {
+  /**
+   * 設定JSONフォーマットのバージョン
+   */
+  version: 2;
+  /**
+   * 対象デバイスの種別
+   */
+  deviceType: DeviceType;
+  /**
+   * スロットごとの動作設定
+   */
+  slots: SlotList;
+};
+
+function isPlainObject(obj: unknown): obj is Record<string, unknown> {
+  return typeof obj === "object" && obj !== null && !Array.isArray(obj);
 }
 
-export function isTapAction(obj: any): obj is TapAction {
-  return "tap" in obj && typeof obj.tap == "string";
+function isRgbChannel(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 255;
 }
 
-export function isPressAction(obj: any): obj is PressAction {
-  return "press" in obj && typeof obj.press == "string";
+export function isLedPresetColor(value: unknown): value is LedPresetColor {
+  return typeof value === "string" && (LED_PRESET_COLORS as readonly string[]).includes(value);
 }
 
-export function isReleaseAction(obj: any): obj is ReleaseAction {
-  return "release" in obj && typeof obj.release == "string";
-}
-
-export function isDelayAction(obj: any): obj is DelayAction {
-  return "delay" in obj && typeof obj.delay == "number";
-}
-
-export function isMouseClickAction(obj: any): obj is MouseClickAction {
-  return "click" in obj && typeof obj.click == "string";
-}
-
-export function isMouseMoveAction(obj: any): obj is MouseMoveAction {
-  if ("move" in obj && typeof obj.move == "object") {
-    if (typeof obj.move.x == "number" && typeof obj.move.y == "number") {
-      return true;
-    }
+export function isLedAction(obj: unknown): obj is LedAction {
+  if (!isPlainObject(obj) || !("led" in obj)) return false;
+  const led = obj.led;
+  if (isLedPresetColor(led)) return true;
+  if (isPlainObject(led)) {
+    return isRgbChannel(led.r) && isRgbChannel(led.g) && isRgbChannel(led.b);
   }
   return false;
 }
 
-export function isButtonAssign(obj: any): obj is ButtonAssign {
-  return "button" in obj && typeof obj.button == "string";
+export function isTypeAction(obj: unknown): obj is TypeAction {
+  return isPlainObject(obj) && typeof obj.type === "string";
 }
 
-export function isSlotList(obj: any): obj is SlotList {
+export function isTapAction(obj: unknown): obj is TapAction {
+  return isPlainObject(obj) && typeof obj.tap === "string";
+}
+
+export function isPressAction(obj: unknown): obj is PressAction {
+  return isPlainObject(obj) && typeof obj.press === "string";
+}
+
+export function isReleaseAction(obj: unknown): obj is ReleaseAction {
+  return isPlainObject(obj) && typeof obj.release === "string";
+}
+
+export function isDelayAction(obj: unknown): obj is DelayAction {
+  return isPlainObject(obj) && typeof obj.delay === "number" && Number.isFinite(obj.delay);
+}
+
+export function isMouseClickAction(obj: unknown): obj is MouseClickAction {
+  return isPlainObject(obj) && typeof obj.click === "string";
+}
+
+export function isMouseMoveAction(obj: unknown): obj is MouseMoveAction {
+  if (!isPlainObject(obj) || !isPlainObject(obj.move)) return false;
+  return typeof obj.move.x === "number" && typeof obj.move.y === "number";
+}
+
+export function isButtonAssign(obj: unknown): obj is ButtonAssign {
+  return isPlainObject(obj) && typeof obj.button === "string";
+}
+
+export function isSlotList(obj: unknown): obj is SlotList {
   if (!Array.isArray(obj)) return false;
   return obj.every((v) => isSlotCommand(v));
 }
 
-export function isSlotCommand(obj: any): obj is SlotCommand {
+export function isSlotCommand(obj: unknown): obj is SlotCommand {
   if (isMacroCommand(obj)) {
     return true;
   } else if (Array.isArray(obj)) {
@@ -316,26 +418,27 @@ export function isSlotCommand(obj: any): obj is SlotCommand {
   }
 }
 
-export function isMacroCommand(obj: any): obj is MacroCommand {
-  if (typeof obj == "object" && "name" in obj && typeof obj.name == "string") {
-    if ("actions" in obj && Array.isArray(obj.actions)) {
-      return obj.actions.every((v: any) => isMacroActions(v));
+export function isMacroCommand(obj: unknown): obj is MacroCommand {
+  if (isPlainObject(obj) && typeof obj.name === "string" && Array.isArray(obj.actions)) {
+    if ("description" in obj && obj.description !== undefined && typeof obj.description !== "string") {
+      return false;
     }
+    return obj.actions.every((v) => isMacroActions(v));
   }
   return false;
 }
 
-export function isSingleActions(obj: any): obj is SingleActions {
-  if (typeof obj == "string") return true;
+export function isSingleActions(obj: unknown): obj is SingleActions {
+  if (typeof obj === "string") return true;
   if (isTypeAction(obj)) return true;
   if (isButtonAssign(obj)) return true;
   if (isMouseClickAction(obj)) return true;
   return false;
 }
 
-export function isMacroActions(obj: any): obj is MacroActions {
-  if (typeof obj == "number") return true;
-  if (typeof obj == "string") return true;
+export function isMacroActions(obj: unknown): obj is MacroActions {
+  if (typeof obj === "number") return true;
+  if (typeof obj === "string") return true;
   if (isTypeAction(obj)) return true;
   if (isTapAction(obj)) return true;
   if (isPressAction(obj)) return true;
@@ -343,14 +446,79 @@ export function isMacroActions(obj: any): obj is MacroActions {
   if (isDelayAction(obj)) return true;
   if (isMouseClickAction(obj)) return true;
   if (isMouseMoveAction(obj)) return true;
+  if (isLedAction(obj)) return true;
   return false;
 }
 
+export function isDeviceConfig(obj: unknown): obj is DeviceConfig {
+  if (!isPlainObject(obj)) return false;
+  return obj.version === CONFIG_VERSION && isDeviceType(obj.deviceType) && isSlotList(obj.slots);
+}
+
+/**
+ * v2オブジェクトまたは旧配列形式(v1)の設定JSONをDeviceConfigへ正規化する。
+ */
+export function normalizeConfig(
+  obj: unknown,
+  fallbackDeviceType: DeviceType = DEFAULT_DEVICE_TYPE
+): DeviceConfig | null {
+  if (isDeviceConfig(obj)) {
+    return {
+      version: CONFIG_VERSION,
+      deviceType: obj.deviceType,
+      slots: obj.slots,
+    };
+  }
+  if (isSlotList(obj)) {
+    return {
+      version: CONFIG_VERSION,
+      deviceType: fallbackDeviceType,
+      slots: obj,
+    };
+  }
+  return null;
+}
+
+/**
+ * デバイスプロファイルに照らし合わせて設定上の注意・警告一覧を返す。
+ */
+export function validateConfigForDevice(config: DeviceConfig): string[] {
+  const profile = getDeviceProfile(config.deviceType);
+  const warnings: string[] = [];
+
+  if (config.slots.length > profile.slotCount) {
+    warnings.push(
+      `${profile.displayName} のスロット上限 (${profile.slotCount}) を超えています（${config.slots.length} 件）。`
+    );
+  }
+
+  config.slots.forEach((slot, index) => {
+    if (!profile.supportsButtonAssign && isButtonAssign(slot)) {
+      warnings.push(
+        `Slot ${index + 1}: ${profile.displayName} ではボタン割り当て (button) は使用できません。`
+      );
+    }
+    if (!profile.supportsRgbLed) {
+      const actions = isMacroCommand(slot) ? slot.actions : Array.isArray(slot) ? slot : [];
+      const hasColorLed = actions.some(
+        (action) => isLedAction(action) && action.led !== "on" && action.led !== "off"
+      );
+      if (hasColorLed) {
+        warnings.push(
+          `Slot ${index + 1}: ${profile.displayName} は単色LEDのため、色指定は点灯として扱われます。`
+        );
+      }
+    }
+  });
+
+  return warnings;
+}
+
 export function explainAction(action: Actions) {
-  if (typeof action == "string") {
+  if (typeof action === "string") {
     return { name: "type", arg: action, type: "text" };
   }
-  if (typeof action == "number") {
+  if (typeof action === "number") {
     return { name: "delay", arg: action, type: "ms" };
   }
   if (isTypeAction(action)) {
@@ -377,6 +545,13 @@ export function explainAction(action: Actions) {
       arg: `(${action.move.x}, ${action.move.y})`,
       type: "pos",
     };
+  }
+  if (isLedAction(action)) {
+    const arg =
+      typeof action.led === "string"
+        ? action.led
+        : `rgb(${action.led.r}, ${action.led.g}, ${action.led.b})`;
+    return { name: "led", arg, type: "led" };
   }
   if (isButtonAssign(action)) {
     return { name: "button", arg: action.button, type: "key" };
@@ -720,3 +895,34 @@ export const KEY_TABLE = {
   RIGHT: 2,
   MIDDLE: 4,
 };
+
+export const DEFAULT_AUTO_KEY_SLOTS: SlotList = [
+  {
+    name: "auto_key sample",
+    description: "起動時に1回だけ自動実行するサンプルマクロ",
+    actions: [
+      { led: "green" },
+      { type: "hello from auto_key" },
+      { delay: 500 },
+      { led: "off" },
+    ],
+  },
+];
+
+export const DEFAULT_CONFIG: DeviceConfig = {
+  version: CONFIG_VERSION,
+  deviceType: DEFAULT_DEVICE_TYPE,
+  slots: DEFAULT_SLOTS,
+};
+
+export function createDefaultConfig(deviceType: DeviceType = DEFAULT_DEVICE_TYPE): DeviceConfig {
+  return {
+    version: CONFIG_VERSION,
+    deviceType,
+    slots:
+      deviceType === "auto_key"
+        ? structuredClone(DEFAULT_AUTO_KEY_SLOTS)
+        : structuredClone(DEFAULT_SLOTS),
+  };
+}
+

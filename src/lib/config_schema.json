@@ -1,5 +1,6 @@
 {
     "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
     "definitions": {
         "ButtonAssign": {
             "additionalProperties": false,
@@ -37,6 +38,23 @@
             ],
             "type": "object"
         },
+        "ButtonMouseAssign": {
+            "additionalProperties": false,
+            "description": "ボタンを指定されたキーとして機能させます",
+            "properties": {
+                "button": {
+                    "$ref": "#/definitions/MouseButtonIds",
+                    "description": "ボタンを指定されたキーとして機能させます"
+                },
+                "comment": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "button"
+            ],
+            "type": "object"
+        },
         "DelayAction": {
             "additionalProperties": false,
             "description": "指定されたミリ秒だけ、動作を停止します",
@@ -53,6 +71,13 @@
                 "delay"
             ],
             "type": "object"
+        },
+        "DeviceType": {
+            "enum": [
+                "auto_key",
+                "keypad_12"
+            ],
+            "type": "string"
         },
         "KeyIds": {
             "enum": [
@@ -127,6 +152,80 @@
             ],
             "type": "string"
         },
+        "LedPresetAction": {
+            "additionalProperties": false,
+            "description": "LEDの点灯・消灯やプリセット色を指定します",
+            "properties": {
+                "comment": {
+                    "type": "string"
+                },
+                "led": {
+                    "$ref": "#/definitions/LedPresetColor",
+                    "description": "LEDの点灯・消灯やプリセット色を指定します"
+                }
+            },
+            "required": [
+                "led"
+            ],
+            "type": "object"
+        },
+        "LedPresetColor": {
+            "enum": [
+                "blue",
+                "cyan",
+                "green",
+                "magenta",
+                "off",
+                "on",
+                "red",
+                "white",
+                "yellow"
+            ],
+            "type": "string"
+        },
+        "LedRgbAction": {
+            "additionalProperties": false,
+            "description": "フルカラーLEDの色をRGB値(0〜255)で指定します",
+            "properties": {
+                "comment": {
+                    "type": "string"
+                },
+                "led": {
+                    "additionalProperties": false,
+                    "description": "フルカラーLEDの色をRGB値(0〜255)で指定します",
+                    "properties": {
+                        "b": {
+                            "description": "青 (0〜255)",
+                            "maximum": 255,
+                            "minimum": 0,
+                            "type": "number"
+                        },
+                        "g": {
+                            "description": "緑 (0〜255)",
+                            "maximum": 255,
+                            "minimum": 0,
+                            "type": "number"
+                        },
+                        "r": {
+                            "description": "赤 (0〜255)",
+                            "maximum": 255,
+                            "minimum": 0,
+                            "type": "number"
+                        }
+                    },
+                    "required": [
+                        "b",
+                        "g",
+                        "r"
+                    ],
+                    "type": "object"
+                }
+            },
+            "required": [
+                "led"
+            ],
+            "type": "object"
+        },
         "MacroActions": {
             "anyOf": [
                 {
@@ -172,6 +271,14 @@
                 {
                     "$ref": "#/definitions/MouseMoveAction",
                     "description": "マウスを指定された量だけ移動します"
+                },
+                {
+                    "$ref": "#/definitions/LedPresetAction",
+                    "description": "LEDの点灯・消灯やプリセット色を指定します"
+                },
+                {
+                    "$ref": "#/definitions/LedRgbAction",
+                    "description": "フルカラーLEDの色をRGB値(0〜255)で指定します"
                 },
                 {
                     "type": [
@@ -345,6 +452,10 @@
                     "description": "ボタンを指定されたキーとして機能させます"
                 },
                 {
+                    "$ref": "#/definitions/ButtonMouseAssign",
+                    "description": "ボタンを指定されたキーとして機能させます"
+                },
+                {
                     "additionalProperties": false,
                     "properties": {
                         "actions": {
@@ -434,9 +545,29 @@
             "type": "object"
         }
     },
-    "items": {
-        "$ref": "#/definitions/SlotCommand"
+    "properties": {
+        "deviceType": {
+            "$ref": "#/definitions/DeviceType",
+            "description": "対象デバイスの種別"
+        },
+        "slots": {
+            "description": "スロットごとの動作設定",
+            "items": {
+                "$ref": "#/definitions/SlotCommand"
+            },
+            "type": "array"
+        },
+        "version": {
+            "const": 2,
+            "description": "設定JSONフォーマットのバージョン",
+            "type": "number"
+        }
     },
-    "type": "array"
+    "required": [
+        "deviceType",
+        "slots",
+        "version"
+    ],
+    "type": "object"
 }
 
