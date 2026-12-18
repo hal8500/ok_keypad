@@ -1,20 +1,31 @@
 #include <Arduino.h>
 #include <Mouse.h>
-#include "keyboard_jp.h"
-#include <Keypad.h>
 #include <Arduino_JSON.h>
 #include <LittleFS.h>
 
 #include "board_config.h"
-#include "action_runner.h"
+#include "device_driver.h"
+#include "keyboard_jp.h"
+#include "slot_executor.h"
 #include "SerialReader.h"
 
 const String FILE_PATH = "/j.json";
 
-Keypad keypad = Keypad(makeKeymap(KEYS), rowPins, colPins, ROWS, COLS);
 SerialReader sr;
-
 SlotList slotList(NUM_SLOTS);
+
+void loadConfig();
+void resetConfig();
+void handleCommand(String &command);
+void setSlotText(String &command);
+void setJson(String &command);
+String validateConfigJson(JSONVar &json);
+void listSlots();
+void listJson();
+void sendDeviceInfo();
+JSONVar loadConfigFile();
+void saveConfigFile(JSONVar &json);
+void printHelp();
 
 void setup() {
   Serial.setTimeout(20);
@@ -23,72 +34,17 @@ void setup() {
   Keyboard.begin(KeyboardLayout_ja_JP);
   Mouse.begin();
 
-  pinMode(_POWER_LED, OUTPUT);
-  digitalWrite(_POWER_LED, 1);
-
-  pinMode(_ACT_LED, OUTPUT);
-  digitalWrite(_ACT_LED, 0);
-
-  pinMode(_DRAIN_LED, OUTPUT);
-  digitalWrite(_DRAIN_LED, 0);
-
-  keypad.addEventListener(keypadEvent);
-
   loadConfig();
+  deviceSetup(slotList);
 }
 
 void loop() {
-  char key = keypad.getKey();
-
-  if (key) {
-    Serial.println(key);
-  }
-
-  // マクロ実行中ならtrue ACTLEDを光らせる
-  if (slotList.update()) {
-    digitalWrite(_ACT_LED, 1);
-  } else {
-    digitalWrite(_ACT_LED, 0);
-  }
+  deviceLoop(slotList);
+  slotList.update();
 
   if (sr.update()) {
     String line = sr.getLine();
     handleCommand(line);
-  }
-}
-
-size_t getKeyIndex(KeypadEvent key) {
-  for (size_t i = 0; i < NUM_KEYS; i++) {
-    if (key == KEYS[i]) {
-      return i;
-    }
-  }
-  Serial.println("error key index.");
-  return 0;
-}
-
-void keypadEvent(KeypadEvent key) {
-  size_t index = getKeyIndex(key);
-  KeyState state = keypad.getState();
-
-  if (state == PRESSED) {
-    if (key == CANCEL_KEY) {
-      slotList.cancel();
-    } else {
-      slotList.onPress(index);
-    }
-  }
-
-  if (state == RELEASED) {
-    slotList.onRelease(index);
-  }
-
-  if (key == '#' && state == PRESSED) {
-    Keyboard.println();
-  }
-
-  if (key == '0' && state == PRESSED) {
-    Keyboard.println("https://hal8500.github.io/ok_keypad/");
   }
 }
 
@@ -98,45 +54,62 @@ void handleCommand(String &command) {
   slotList.cancel();
 
   if (command.startsWith("set ")) {
-    set(command);
+    setSlotText(command);
   } else if (command.startsWith("set_json ")) {
     setJson(command);
   } else if (command == "list") {
-    list();
+    listSlots();
   } else if (command == "list_json") {
     listJson();
+  } else if (command == "device_info") {
+    sendDeviceInfo();
   } else if (command == "init") {
     resetConfig();
   } else if (command == "help") {
-    help();
+    printHelp();
   }
 }
 
-void set(String &command) {
+void setSlotText(String &command) {
   char slot_c = command[4];
   int slot = slot_c - '1';
 
-  if (slot < 0 || NUM_SLOTS <= slot) {
+  if (slot < 0 || (int)NUM_SLOTS <= slot) {
     Serial.print("out of slots: ");
     Serial.println(slot);
     return;
   }
 
   JSONVar json = loadConfigFile();
+  JSONVar slotsTarget = json;
+  bool isV2Object = (JSON.typeof(json) == "object" && json.hasOwnProperty("slots") && JSON.typeof(json["slots"]) == "array");
+
+  if (isV2Object) {
+    slotsTarget = json["slots"];
+  } else if (JSON.typeof(json) != "array") {
+    slotsTarget = loadDefaultItemsJson();
+    json = slotsTarget;
+  }
 
   if (command.length() < 7) {
-    json[slot] = "";
+    slotsTarget[slot] = "";
     Serial.print("clear slot[");
     Serial.print(slot + 1);
     Serial.print("]");
-    Serial.println(json[slot]);
+    Serial.println(slotsTarget[slot]);
   } else {
     String str = command.substring(6);
-    json[slot] = str;
+    slotsTarget[slot] = str;
     Serial.print("set slot[");
     Serial.print(slot + 1);
     Serial.print("] = ");
-    Serial.println(json[slot]);
+    Serial.println(slotsTarget[slot]);
+  }
+
+  if (isV2Object) {
+    json["slots"] = slotsTarget;
+  } else {
+    json = slotsTarget;
   }
 
   slotList.loadJson(json);
@@ -156,14 +129,18 @@ void setJson(String &command) {
 }
 
 String validateConfigJson(JSONVar &json) {
-  if (JSON.typeof(json) != "array") {
-    return "JSONのルート要素は配列である必要があります。";
+  String rootType = JSON.typeof(json);
+  if (rootType == "array") {
+    return "ok";
+  }
+  if (rootType == "object" && json.hasOwnProperty("slots") && JSON.typeof(json["slots"]) == "array") {
+    return "ok";
   }
 
-  return "ok";
+  return "設定JSONは配列、または slots 配列を含むオブジェクトである必要があります。";
 }
 
-void list() {
+void listSlots() {
   slotList.printDescription();
 }
 
@@ -179,15 +156,29 @@ void listJson() {
   f.close();
 }
 
+void sendDeviceInfo() {
+  JSONVar info;
+  info["deviceType"] = DEVICE_TYPE_NAME;
+  info["slotCount"] = (int)NUM_SLOTS;
+  info["supportsButtonAssign"] = SUPPORTS_BUTTON_ASSIGN;
+  info["supportsRgbLed"] = SUPPORTS_RGB_LED;
+  info["firmwareVersion"] = FIRMWARE_VERSION;
+  Serial.println(JSON.stringify(info));
+}
+
 void resetConfig() {
-  JSONVar json = loadDefaultItemsJson();
-  slotList.loadJson(json);
-  saveConfigFile(json);
+  JSONVar config;
+  config["version"] = 2;
+  config["deviceType"] = DEVICE_TYPE_NAME;
+  config["slots"] = loadDefaultItemsJson();
+
+  slotList.loadJson(config);
+  saveConfigFile(config);
 }
 
 void loadConfig() {
   JSONVar json = loadConfigFile();
-  if (JSON.typeof(json) == "array") {
+  if (validateConfigJson(json).equals("ok")) {
     slotList.loadJson(json);
   } else {
     resetConfig();
@@ -222,13 +213,16 @@ void saveConfigFile(JSONVar &json) {
   f.close();
 }
 
-void help() {
+void printHelp() {
   Serial.println(F(R"(
-ok_keypad v0.2.0
+ok_keypad v0.3.0
 commands
+- device_info :デバイスの種別と対応機能をJSONで返します。
 - list :現在のボタン割り当てを表示します。
+- list_json :現在の設定JSONを返します。
 - set [slot] [text] :slot番号が押されたときにtextを印字するように設定します。
+- set_json [json] :設定JSONを保存して適用します。
+- init :初期設定にリセットします。
 - help :このメッセージを表示します。
-
   )"));
 }

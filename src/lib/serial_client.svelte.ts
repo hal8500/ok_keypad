@@ -1,5 +1,6 @@
 import {
   DEFAULT_DEVICE_TYPE,
+  isDeviceType,
   type DeviceType,
 } from "./device_profiles";
 import {
@@ -7,6 +8,22 @@ import {
   normalizeConfig,
   type DeviceConfig,
 } from "./types";
+
+export type ConnectedDeviceInfo = {
+  deviceType: DeviceType;
+  slotCount: number;
+  supportsButtonAssign: boolean;
+  supportsRgbLed: boolean;
+  firmwareVersion?: string;
+};
+
+function isConnectedDeviceInfo(obj: unknown): obj is ConnectedDeviceInfo {
+  if (typeof obj !== "object" || obj === null || Array.isArray(obj) || "slots" in obj) {
+    return false;
+  }
+  const record = obj as Record<string, unknown>;
+  return isDeviceType(record.deviceType) && typeof record.slotCount === "number";
+}
 
 class LineBreakTransformer implements Transformer<string, string> {
   chunks: string;
@@ -31,6 +48,7 @@ export class SerialClient {
   ports: SerialPort[] = $state.raw([]);
   currentPort: SerialPort | null = $state.raw(null);
   message: string = $state("");
+  connectedDeviceInfo: ConnectedDeviceInfo | null = $state(null);
   deviceConfig: DeviceConfig | null = $state(null);
   editingConfig: DeviceConfig = $state(createDefaultConfig(DEFAULT_DEVICE_TYPE));
   edited: boolean = $state(false);
@@ -48,6 +66,7 @@ export class SerialClient {
     const port = await navigator.serial.requestPort();
     this.message = JSON.stringify(port.getInfo());
     await this.openPort(port);
+    await this.requestDeviceInfo();
     await this.requestList();
     await this.reloadPorts();
   }
@@ -116,6 +135,7 @@ export class SerialClient {
     }
     this.currentPort = null;
     this.writer = null;
+    this.connectedDeviceInfo = null;
     this.deviceConfig = null;
     this.edited = false;
     this.closer = null;
@@ -128,7 +148,22 @@ export class SerialClient {
     }
     try {
       const parsed = JSON.parse(line);
-      const normalized = normalizeConfig(parsed, this.editingConfig.deviceType);
+      if (isConnectedDeviceInfo(parsed)) {
+        this.connectedDeviceInfo = parsed;
+        this.editingConfig.deviceType = parsed.deviceType;
+        if (this.deviceConfig) {
+          this.deviceConfig = {
+            ...this.deviceConfig,
+            deviceType: parsed.deviceType,
+          };
+        }
+        this.edited = this.isDirty();
+        return;
+      }
+
+      const fallbackType =
+        this.connectedDeviceInfo?.deviceType ?? this.editingConfig.deviceType;
+      const normalized = normalizeConfig(parsed, fallbackType);
       if (normalized) {
         this.deviceConfig = normalized;
       } else {
@@ -149,6 +184,12 @@ export class SerialClient {
     await this.writer.write(text);
   }
 
+  async requestDeviceInfo() {
+    if (this.currentPort === null) return null;
+    await this.send("device_info\n");
+    await delay(50);
+  }
+
   async requestList() {
     if (this.currentPort === null) return null;
     this.message = "reading list";
@@ -158,7 +199,9 @@ export class SerialClient {
   loadConfigToEditing() {
     if (this.deviceConfig) {
       const snapshot = $state.snapshot(this.deviceConfig);
-      const normalized = normalizeConfig(snapshot, this.editingConfig.deviceType);
+      const fallbackType =
+        this.connectedDeviceInfo?.deviceType ?? this.editingConfig.deviceType;
+      const normalized = normalizeConfig(snapshot, fallbackType);
       if (normalized) {
         this.editingConfig = normalized;
         this.edited = false;
@@ -168,8 +211,7 @@ export class SerialClient {
 
   async saveConfigFromEditing() {
     if (this.deviceConfig) {
-      // TODO(step 5): ファームウェア側がv2 DeviceConfigのルートオブジェクトに対応したら editingConfig 全体を送る
-      const jsonPayload = JSON.stringify(this.editingConfig.slots);
+      const jsonPayload = JSON.stringify(this.editingConfig);
       await this.send(`set_json ${jsonPayload}\n`);
       await delay(100);
       await this.send("list_json\n");

@@ -1,9 +1,16 @@
-#include "action_runner.h"
+#include "slot_executor.h"
+#include "board_config.h"
 
 JSONVar loadDefaultItemsJson() {
+#ifdef DEVICE_AUTO_KEY
+  return JSON.parse(F(R"(
+[{"name":"auto_key sample","actions":[{"led":"green"},{"type":"hello from auto_key"},{"delay":500},{"led":"off"}]}]
+)"));
+#else
   return JSON.parse(F(R"(
 ["1","2","3","4","5","6","7","8","9"]
 )"));
+#endif
 }
 
 uint8_t parseKeyLabel(const String &value) {
@@ -166,6 +173,38 @@ uint8_t parseMouseButtonLabel(const String &value) {
   return 0;
 }
 
+const char *getMouseButtonLabel(uint8_t button) {
+  switch (button) {
+    case 1: return "LEFT";
+    case 2: return "RIGHT";
+    case 4: return "MIDDLE";
+  }
+  return "unknown";
+}
+
+std::unique_ptr<Executable> buildLedAction(JSONVar ledValue) {
+  String ledType = JSON.typeof(ledValue);
+  if (ledType == "string") {
+    String colorName = (String)ledValue;
+    if (colorName == "on") return std::make_unique<LedAction>(LedMode::OnDefault);
+    if (colorName == "off") return std::make_unique<LedAction>(LedMode::Off);
+    if (colorName == "red") return std::make_unique<LedAction>(LedMode::Rgb, 255, 0, 0);
+    if (colorName == "green") return std::make_unique<LedAction>(LedMode::Rgb, 0, 255, 0);
+    if (colorName == "blue") return std::make_unique<LedAction>(LedMode::Rgb, 0, 0, 255);
+    if (colorName == "yellow") return std::make_unique<LedAction>(LedMode::Rgb, 255, 255, 0);
+    if (colorName == "cyan") return std::make_unique<LedAction>(LedMode::Rgb, 0, 255, 255);
+    if (colorName == "magenta") return std::make_unique<LedAction>(LedMode::Rgb, 255, 0, 255);
+    if (colorName == "white") return std::make_unique<LedAction>(LedMode::Rgb, 255, 255, 255);
+  } else if (ledType == "object") {
+    uint8_t r = static_cast<uint8_t>(constrain((int)ledValue["r"], 0, 255));
+    uint8_t g = static_cast<uint8_t>(constrain((int)ledValue["g"], 0, 255));
+    uint8_t b = static_cast<uint8_t>(constrain((int)ledValue["b"], 0, 255));
+    return std::make_unique<LedAction>(LedMode::Rgb, r, g, b);
+  }
+
+  return std::make_unique<Executable>();
+}
+
 std::unique_ptr<Executable> buildAction(JSONVar json) {
 
   if (JSON.typeof(json) == "string") {
@@ -233,6 +272,10 @@ std::unique_ptr<Executable> buildAction(JSONVar json) {
   if (json.hasOwnProperty("delay")) {
     unsigned long ms = (unsigned long)json["delay"];
     return std::make_unique<DelayAction>(ms);
+  }
+
+  if (json.hasOwnProperty("led")) {
+    return buildLedAction(json["led"]);
   }
 
   return std::make_unique<Executable>();
@@ -442,44 +485,43 @@ void ButtonAssign::printDescription() {
       Serial.print(getKeyLabel(key_));
       break;
     case ButtonType::Mouse:
-      Serial.print(getKeyLabel(key_));
+      Serial.print(getMouseButtonLabel(key_));
       break;
   }
 }
 
 
 void SlotList::loadJson(JSONVar &json) {
+  JSONVar slotsArray = json;
+  String rootType = JSON.typeof(json);
 
-  if (JSON.typeof(json) != "array") {
-    Serial.println("設定用jsonのルート要素は配列である必要があります。");
+  if (rootType == "object" && json.hasOwnProperty("slots") && JSON.typeof(json["slots"]) == "array") {
+    slotsArray = json["slots"];
+  } else if (rootType != "array") {
+    Serial.println("設定用jsonは配列、または slots 配列を含むオブジェクトである必要があります。");
     return;
   }
 
-#ifdef ACTION_RUNNER_DEBUG
+#ifdef SLOT_EXECUTOR_DEBUG
   Serial.print("loading json size_ = ");
   Serial.println(size_);
 #endif
 
+  int jsonLength = slotsArray.length();
   for (size_t i = 0; i < size_; i++) {
-    JSONVar jslot = json[i];
-    if (JSON.typeof(jslot) != "null") {
-
-#ifdef ACTION_RUNNER_DEBUG
-      Serial.print("loading slot ");
-      Serial.println(i);
-      Serial.println(JSON.stringify(jslot));
+    if ((int)i < jsonLength) {
+      JSONVar jslot = slotsArray[i];
+      if (JSON.typeof(jslot) != "null") {
+#ifdef SLOT_EXECUTOR_DEBUG
+        Serial.print("loading slot ");
+        Serial.println(i);
+        Serial.println(JSON.stringify(jslot));
 #endif
-
-      slots_[i] = buildSlotCommand(jslot);
-    } else {
-
-#ifdef ACTION_RUNNER_DEBUG
-      Serial.print("null slot ");
-      Serial.println(i);
-      Serial.println(JSON.stringify(jslot));
-#endif
-      slots_[i] = nullptr;
+        slots_[i] = buildSlotCommand(jslot);
+        continue;
+      }
     }
+    slots_[i] = nullptr;
   }
 }
 
@@ -489,20 +531,23 @@ bool SlotList::update() {
 
   executing_ = false;
   for (size_t i = 0; i < size_; i++) {
-    if (slots_[i] != nullptr) {
+    if (slots_[i] != nullptr && slots_[i]->isActive()) {
+      slots_[i]->exec();
       if (slots_[i]->isActive()) {
-        slots_[i]->exec();
         executing_ = true;
       }
     }
   }
-  return true;
+  if (!executing_) {
+    deviceLedOff();
+  }
+  return executing_;
 }
 
 
 void SlotList::onPress(size_t slotIndex) {
 
-#ifdef ACTION_RUNNER_DEBUG
+#ifdef SLOT_EXECUTOR_DEBUG
   Serial.print("slot list onpress ");
   Serial.println(slotIndex);
 
@@ -516,7 +561,10 @@ void SlotList::onPress(size_t slotIndex) {
 
   if (slots_[slotIndex] != nullptr) {
     slots_[slotIndex]->onPress();
-    executing_ = true;
+    if (slots_[slotIndex]->isActive()) {
+      executing_ = true;
+      deviceLedSetRunningDefault();
+    }
   }
 }
 void SlotList::onRelease(size_t slotIndex) {
@@ -527,7 +575,7 @@ void SlotList::onRelease(size_t slotIndex) {
 }
 
 void SlotList::cancel() {
-#ifdef ACTION_RUNNER_DEBUG
+#ifdef SLOT_EXECUTOR_DEBUG
   Serial.println("slotlist cancel ");
 #endif
   for (size_t i = 0; i < size_; i++) {
@@ -538,14 +586,19 @@ void SlotList::cancel() {
     }
   }
   executing_ = false;
+  deviceLedOff();
 }
 
 void SlotList::printDescription() {
-  for (int i = 0; i < size_; i++) {
+  for (size_t i = 0; i < size_; i++) {
     Serial.print("slot[");
     Serial.print(i + 1);
     Serial.print("] = ");
-    slots_[i]->printDescription();
+    if (slots_[i] != nullptr) {
+      slots_[i]->printDescription();
+    } else {
+      Serial.print("empty");
+    }
     Serial.println();
   }
 }

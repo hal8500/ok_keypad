@@ -1,17 +1,19 @@
-#ifndef OK_ACTION_RUNNER_H
-#define OK_ACTION_RUNNER_H
+#ifndef OK_SLOT_EXECUTOR_H
+#define OK_SLOT_EXECUTOR_H
 
 #include <Arduino_JSON.h>
 #include <Mouse.h>
 #include "keyboard_jp.h"
+#include "device_driver.h"
 #include <memory>
 
 JSONVar loadDefaultItemsJson();
 
-#define ACTION_RUNNER_DEBUG
+// #define SLOT_EXECUTOR_DEBUG
 
 uint8_t parseKeyLabel(const String &value);
 const char *getKeyLabel(int key);
+const char *getMouseButtonLabel(uint8_t button);
 
 class Executable {
 public:
@@ -33,7 +35,7 @@ public:
 
   // 派生クラスのリソースが正しく開放されるために必要
   virtual ~Executable() {
-#ifdef ACTION_RUNNER_DEBUG
+#ifdef SLOT_EXECUTOR_DEBUG
     Serial.print("x");
 #endif
   }
@@ -271,6 +273,54 @@ public:
   void printDescription() override {
     Serial.print("delay: ");
     Serial.print(durationMs_);
+  }
+};
+
+enum class LedMode {
+  OnDefault,
+  Off,
+  Rgb
+};
+
+class LedAction : public Executable {
+private:
+  LedMode mode_;
+  uint8_t r_;
+  uint8_t g_;
+  uint8_t b_;
+
+public:
+  LedAction(LedMode mode, uint8_t r = 0, uint8_t g = 0, uint8_t b = 0)
+    : mode_{ mode }, r_{ r }, g_{ g }, b_{ b } {
+  }
+
+  bool exec() override {
+    switch (mode_) {
+      case LedMode::OnDefault:
+        deviceLedSetRunningDefault();
+        break;
+      case LedMode::Off:
+        deviceLedOff();
+        break;
+      case LedMode::Rgb:
+        deviceLedSetRgb(r_, g_, b_);
+        break;
+    }
+    return true;
+  }
+
+  void printDescription() override {
+    switch (mode_) {
+      case LedMode::OnDefault:
+        Serial.print("led: on");
+        break;
+      case LedMode::Off:
+        Serial.print("led: off");
+        break;
+      case LedMode::Rgb:
+        Serial.printf("led: rgb(%u, %u, %u)", r_, g_, b_);
+        break;
+    }
   }
 };
 

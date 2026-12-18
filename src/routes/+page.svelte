@@ -17,6 +17,7 @@
   async function connect(port: SerialPort) {
     try {
       await serialClient.openPort(port);
+      await serialClient.requestDeviceInfo();
       await serialClient.requestList();
     } catch (e) {
       console.error(e);
@@ -68,6 +69,15 @@
         {#if port == serialClient.currentPort}
           <button onclick={() => serialClient.close()}>切断</button>
           <span>connected</span>
+          {#if serialClient.connectedDeviceInfo}
+            <span class="device-badge">
+              {DEVICE_PROFILES[serialClient.connectedDeviceInfo.deviceType].displayName}
+              ({serialClient.connectedDeviceInfo.deviceType})
+              {#if serialClient.connectedDeviceInfo.firmwareVersion}
+                v{serialClient.connectedDeviceInfo.firmwareVersion}
+              {/if}
+            </span>
+          {/if}
         {:else}
           <button onclick={() => connect(port)}>接続</button>
         {/if}
@@ -175,6 +185,15 @@
   }
   .device-select {
     margin-left: 8px;
+  }
+  .device-badge {
+    margin-left: 8px;
+    padding: 2px 8px;
+    border-radius: 4px;
+    background-color: #e7f3ff;
+    color: #0b4f8a;
+    border: 1px solid #9ec5fe;
+    font-size: 0.85rem;
   }
   .warnings {
     margin: 6px 5px;
