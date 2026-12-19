@@ -10,11 +10,13 @@
     normalizeConfig,
     validateConfigForDevice,
     type MacroCommand,
+    type SlotCommand,
   } from "$lib/types";
   import { onMount, onDestroy } from "svelte";
   import JsonEdit from "./JsonEdit.svelte";
   import MacroEditDialog from "./MacroEditDialog.svelte";
   import MacroLibrary from "./MacroLibrary.svelte";
+  import SlotEditDialog from "./SlotEditDialog.svelte";
   import SlotListView from "./SlotListView.svelte";
 
   const serialClient = new SerialClient();
@@ -28,6 +30,10 @@
     macro: MacroCommand;
     isNew: boolean;
     targetSlotIndex?: number;
+  } | null = $state(null);
+  let slotDialogState: {
+    slotIndex: number;
+    slot: SlotCommand;
   } | null = $state(null);
 
   let editingWarnings = $derived(validateConfigForDevice(serialClient.editingConfig));
@@ -250,11 +256,10 @@
       draggable={true}
       {macroStore}
       onimportmacro={handleImportSlotMacro}
-      oneditmacro={(slotIndex, macro) => {
-        macroDialogState = {
-          macro: cloneMacroCommand(macro),
-          isNew: false,
-          targetSlotIndex: slotIndex,
+      oneditslot={(slotIndex, slot) => {
+        slotDialogState = {
+          slotIndex,
+          slot: JSON.parse(JSON.stringify(slot)) as SlotCommand,
         };
       }}
       onchange={() => serialClient.refreshDirty()}
@@ -323,6 +328,26 @@
     onduplicate={handleDuplicateFromDialog}
     oncancel={() => {
       macroDialogState = null;
+    }}
+  />
+{/if}
+
+{#if slotDialogState}
+  <SlotEditDialog
+    slotIndex={slotDialogState.slotIndex}
+    slot={slotDialogState.slot}
+    profile={DEVICE_PROFILES[serialClient.editingConfig.deviceType]}
+    {macroStore}
+    onsave={(updated, savedMacro) => {
+      serialClient.assignSlot(slotDialogState!.slotIndex, updated);
+      if (savedMacro) {
+        macroStore.upsert(savedMacro);
+      }
+      uiNotice = `Slot ${slotDialogState!.slotIndex + 1} を更新しました。`;
+      slotDialogState = null;
+    }}
+    oncancel={() => {
+      slotDialogState = null;
     }}
   />
 {/if}

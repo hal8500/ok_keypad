@@ -5,7 +5,7 @@
     type DeviceType,
   } from "$lib/device_profiles";
   import type { MacroStore } from "$lib/macro_store.svelte";
-  import { isMacroCommand, type MacroCommand, type SlotList } from "$lib/types";
+  import { isMacroCommand, type MacroCommand, type SlotCommand, type SlotList } from "$lib/types";
   import SlotView from "./SlotView.svelte";
 
   let {
@@ -14,7 +14,7 @@
     deviceType = DEFAULT_DEVICE_TYPE,
     macroStore,
     onimportmacro,
-    oneditmacro,
+    oneditslot,
     onchange,
   }: {
     slotlist: SlotList;
@@ -22,11 +22,13 @@
     deviceType?: DeviceType;
     macroStore?: MacroStore;
     onimportmacro?: (slotIndex: number, macro: MacroCommand) => void;
-    oneditmacro?: (slotIndex: number, macro: MacroCommand) => void;
+    oneditslot?: (slotIndex: number, slot: SlotCommand) => void;
     onchange?: () => void;
   } = $props();
 
   let profile = $derived(getDeviceProfile(deviceType));
+  let expandCommand: { expanded: boolean; seq: number } | null = $state(null);
+  let expandSeq = 0;
   let draggingIndex = 0;
 
   function calcDropIndex(
@@ -57,6 +59,10 @@
   }
 </script>
 
+<div class="list-controls">
+  <button type="button" onclick={() => { expandSeq += 1; expandCommand = { expanded: true, seq: expandSeq }; }}>すべて展開</button>
+  <button type="button" onclick={() => { expandSeq += 1; expandCommand = { expanded: false, seq: expandSeq }; }}>すべて折りたたむ</button>
+</div>
 <ol>
   {#each slotlist as slot, i}
     {@const drag = (
@@ -101,27 +107,38 @@
         >{profile.slotLabels[i] ?? `Slot ${i + 1}`}</span
       >
       <div class={["slot_body", i >= profile.slotCount && "unused"]}>
-        {#if macroStore && isMacroCommand(slot)}
-          {@const syncStatus = macroStore.getSyncStatus(slot)}
+        {#if (macroStore && isMacroCommand(slot)) || oneditslot}
           <div class="slot-toolbar">
-            <span class={["sync-badge", syncStatus]}>
-              {syncStatus === "synced" ? "同期" : "非同期"}
-            </span>
-            {#if syncStatus === "unsynced" && onimportmacro}
-              <button type="button" onclick={() => onimportmacro(i, slot)}>取り込み</button>
+            {#if macroStore && isMacroCommand(slot)}
+              {@const syncStatus = macroStore.getSyncStatus(slot)}
+              <span class={["sync-badge", syncStatus]}>
+                {syncStatus === "synced" ? "同期" : "非同期"}
+              </span>
+              {#if syncStatus === "unsynced" && onimportmacro}
+                <button type="button" onclick={() => onimportmacro(i, slot)}>取り込み</button>
+              {/if}
             {/if}
-            {#if oneditmacro}
-              <button type="button" onclick={() => oneditmacro(i, slot)}>編集</button>
+            {#if oneditslot}
+              <button type="button" onclick={() => oneditslot(i, slot)}>編集</button>
             {/if}
           </div>
         {/if}
-        <SlotView {slot}></SlotView>
+        <SlotView {slot} {expandCommand}></SlotView>
       </div>
     </li>
   {/each}
 </ol>
 
 <style>
+  .list-controls {
+    display: flex;
+    gap: 6px;
+    margin: 0 0 6px 14px;
+  }
+  .list-controls button {
+    font-size: 0.78rem;
+    padding: 2px 8px;
+  }
   ol {
     list-style-type: none;
   }

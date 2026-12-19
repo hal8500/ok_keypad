@@ -54,11 +54,24 @@ export class SerialClient {
   message: string = $state("");
   connectedDeviceInfo: ConnectedDeviceInfo | null = $state(null);
   deviceConfig: DeviceConfig | null = $state(null);
-  editingConfig: DeviceConfig = $state(createDefaultConfig(DEFAULT_DEVICE_TYPE));
+  activeDeviceType: DeviceType = $state(DEFAULT_DEVICE_TYPE);
+  editingConfigs: Record<DeviceType, DeviceConfig> = $state({
+    keypad_12: createDefaultConfig("keypad_12"),
+    auto_key: createDefaultConfig("auto_key"),
+  });
   edited: boolean = $state(false);
   writer: WritableStreamDefaultWriter<string> | null = null;
 
   closer: (() => Promise<void>) | null = null;
+
+  get editingConfig(): DeviceConfig {
+    return this.editingConfigs[this.activeDeviceType];
+  }
+
+  set editingConfig(config: DeviceConfig) {
+    this.activeDeviceType = config.deviceType;
+    this.editingConfigs[config.deviceType] = config;
+  }
 
   async reloadPorts() {
     if (!navigator.serial) return;
@@ -157,7 +170,7 @@ export class SerialClient {
       const parsed = JSON.parse(line);
       if (isConnectedDeviceInfo(parsed)) {
         this.connectedDeviceInfo = parsed;
-        this.editingConfig.deviceType = parsed.deviceType;
+        this.activeDeviceType = parsed.deviceType;
         if (this.deviceConfig) {
           this.deviceConfig = {
             ...this.deviceConfig,
@@ -169,7 +182,7 @@ export class SerialClient {
       }
 
       const fallbackType =
-        this.connectedDeviceInfo?.deviceType ?? this.editingConfig.deviceType;
+        this.connectedDeviceInfo?.deviceType ?? this.activeDeviceType;
       const normalized = normalizeConfig(parsed, fallbackType);
       if (normalized) {
         this.deviceConfig = normalized;
@@ -210,10 +223,11 @@ export class SerialClient {
     if (this.deviceConfig) {
       const snapshot = $state.snapshot(this.deviceConfig);
       const fallbackType =
-        this.connectedDeviceInfo?.deviceType ?? this.editingConfig.deviceType;
+        this.connectedDeviceInfo?.deviceType ?? this.activeDeviceType;
       const normalized = normalizeConfig(snapshot, fallbackType);
       if (normalized) {
-        this.editingConfig = normalized;
+        this.activeDeviceType = normalized.deviceType;
+        this.editingConfigs[normalized.deviceType] = normalized;
         this.edited = false;
       }
     }
@@ -231,30 +245,39 @@ export class SerialClient {
   }
 
   setDeviceType(deviceType: DeviceType) {
-    this.editingConfig.deviceType = deviceType;
+    this.activeDeviceType = deviceType;
+    this.edited = this.isDirty();
+  }
+
+  resetEditingToDefault() {
+    this.editingConfigs[this.activeDeviceType] = createDefaultConfig(this.activeDeviceType);
     this.edited = this.isDirty();
   }
 
   assignSlot(slotIndex: number, command: SlotCommand) {
-    while (this.editingConfig.slots.length <= slotIndex) {
-      this.editingConfig.slots.push("");
+    const targetConfig = this.editingConfigs[this.activeDeviceType];
+    while (targetConfig.slots.length <= slotIndex) {
+      targetConfig.slots.push("");
     }
-    this.editingConfig.slots[slotIndex] = JSON.parse(JSON.stringify(command)) as SlotCommand;
+    targetConfig.slots[slotIndex] = JSON.parse(JSON.stringify(command)) as SlotCommand;
     this.edited = this.isDirty();
   }
 
   syncUpdatedMacro(updated: MacroCommand, originalName: string) {
-    this.editingConfig.slots = this.editingConfig.slots.map((slot) => {
-      if (isMacroCommand(slot) && slot.name === originalName) {
-        return cloneMacroCommand(updated);
-      }
-      return slot;
-    });
+    for (const devType of Object.keys(this.editingConfigs) as DeviceType[]) {
+      this.editingConfigs[devType].slots = this.editingConfigs[devType].slots.map((slot) => {
+        if (isMacroCommand(slot) && slot.name === originalName) {
+          return cloneMacroCommand(updated);
+        }
+        return slot;
+      });
+    }
     this.edited = this.isDirty();
   }
 
   replaceEditingConfig(config: DeviceConfig) {
-    this.editingConfig = JSON.parse(JSON.stringify(config)) as DeviceConfig;
+    this.activeDeviceType = config.deviceType;
+    this.editingConfigs[config.deviceType] = JSON.parse(JSON.stringify(config)) as DeviceConfig;
     this.edited = this.isDirty();
   }
 
@@ -270,18 +293,19 @@ export class SerialClient {
       return e instanceof Error ? `JSONの構文エラー: ${e.message}` : "JSONの構文が正しくありません。";
     }
 
-    const normalized = normalizeConfig(parsed, this.editingConfig.deviceType);
+    const normalized = normalizeConfig(parsed, this.activeDeviceType);
     if (!normalized) {
       return "設定JSONの形式が不正です（version: 2, deviceType, slots が必要です）。";
     }
 
-    this.editingConfig = normalized;
+    this.activeDeviceType = normalized.deviceType;
+    this.editingConfigs[normalized.deviceType] = normalized;
     this.edited = this.isDirty();
     return null;
   }
 
   isDirty() {
-    if (this.deviceConfig) {
+    if (this.deviceConfig && this.deviceConfig.deviceType === this.activeDeviceType) {
       const currentJson = JSON.stringify(this.deviceConfig);
       const editingJson = JSON.stringify(this.editingConfig);
       return currentJson != editingJson;
