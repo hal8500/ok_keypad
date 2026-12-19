@@ -13,6 +13,8 @@
     draggable,
     deviceType = DEFAULT_DEVICE_TYPE,
     macroStore,
+    selectedSlotIndex,
+    onselectslot,
     onimportmacro,
     oneditslot,
     onchange,
@@ -21,6 +23,8 @@
     draggable: boolean;
     deviceType?: DeviceType;
     macroStore?: MacroStore;
+    selectedSlotIndex?: number;
+    onselectslot?: (slotIndex: number) => void;
     onimportmacro?: (slotIndex: number, macro: MacroCommand) => void;
     oneditslot?: (slotIndex: number, slot: SlotCommand) => void;
     onchange?: () => void;
@@ -79,6 +83,7 @@
       }
     }}
     <li
+      class:selected-row={selectedSlotIndex === i}
       draggable={draggable}
       ondragstart={(e) => {
         if (e.dataTransfer) {
@@ -103,9 +108,13 @@
         }
       }}
     >
-      <span class={["mark", i >= profile.slotCount && "unused"]}
-        >{profile.slotLabels[i] ?? `Slot ${i + 1}`}</span
+      <button
+        type="button"
+        class={["mark", i >= profile.slotCount && "unused"]}
+        onclick={() => onselectslot?.(i)}
       >
+        {profile.slotLabels[i] ?? `Slot ${i + 1}`}
+      </button>
       <div class={["slot_body", i >= profile.slotCount && "unused"]}>
         {#if (macroStore && isMacroCommand(slot)) || oneditslot}
           <div class="slot-toolbar">
@@ -152,8 +161,20 @@
   .mark {
     border: 1px solid rgba(0, 0, 0, 0.3);
     border-radius: 4px 0px 0px 4px;
-    padding: 1px 4px;
+    padding: 1px 6px;
     background-color: rgb(247, 239, 208);
+    cursor: pointer;
+    font: inherit;
+    min-width: 96px;
+  }
+  li.selected-row .mark {
+    background-color: #dbeafe;
+    border-color: #2563eb;
+    color: #1e3a8a;
+    font-weight: 600;
+  }
+  li.selected-row .slot_body {
+    border-color: #2563eb;
   }
 
   .slot_body {
