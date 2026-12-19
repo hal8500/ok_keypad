@@ -455,6 +455,23 @@ export function isDeviceConfig(obj: unknown): obj is DeviceConfig {
   return obj.version === CONFIG_VERSION && isDeviceType(obj.deviceType) && isSlotList(obj.slots);
 }
 
+function sanitizeSlots(raw: unknown): unknown {
+  if (!Array.isArray(raw)) return raw;
+  return raw.map((item) => (item === null ? "" : item));
+}
+
+export function cloneMacroCommand(macro: MacroCommand): MacroCommand {
+  return JSON.parse(JSON.stringify(macro)) as MacroCommand;
+}
+
+export function areMacroCommandsEqual(a: MacroCommand, b: MacroCommand): boolean {
+  return (
+    a.name === b.name &&
+    (a.description ?? "") === (b.description ?? "") &&
+    JSON.stringify(a.actions) === JSON.stringify(b.actions)
+  );
+}
+
 /**
  * v2オブジェクトまたは旧配列形式(v1)の設定JSONをDeviceConfigへ正規化する。
  */
@@ -462,19 +479,26 @@ export function normalizeConfig(
   obj: unknown,
   fallbackDeviceType: DeviceType = DEFAULT_DEVICE_TYPE
 ): DeviceConfig | null {
-  if (isDeviceConfig(obj)) {
-    return {
-      version: CONFIG_VERSION,
-      deviceType: obj.deviceType,
-      slots: obj.slots,
-    };
+  if (isPlainObject(obj) && obj.version === CONFIG_VERSION && isDeviceType(obj.deviceType)) {
+    const sanitized = sanitizeSlots(obj.slots);
+    if (isSlotList(sanitized)) {
+      return {
+        version: CONFIG_VERSION,
+        deviceType: obj.deviceType,
+        slots: sanitized,
+      };
+    }
+    return null;
   }
-  if (isSlotList(obj)) {
-    return {
-      version: CONFIG_VERSION,
-      deviceType: fallbackDeviceType,
-      slots: obj,
-    };
+  if (Array.isArray(obj)) {
+    const sanitized = sanitizeSlots(obj);
+    if (isSlotList(sanitized)) {
+      return {
+        version: CONFIG_VERSION,
+        deviceType: fallbackDeviceType,
+        slots: sanitized,
+      };
+    }
   }
   return null;
 }

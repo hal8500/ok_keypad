@@ -4,17 +4,26 @@
     getDeviceProfile,
     type DeviceType,
   } from "$lib/device_profiles";
-  import type { SlotList } from "$lib/types";
+  import type { MacroStore } from "$lib/macro_store.svelte";
+  import { isMacroCommand, type MacroCommand, type SlotList } from "$lib/types";
   import SlotView from "./SlotView.svelte";
 
   let {
     slotlist,
     draggable,
     deviceType = DEFAULT_DEVICE_TYPE,
+    macroStore,
+    onimportmacro,
+    oneditmacro,
+    onchange,
   }: {
     slotlist: SlotList;
     draggable: boolean;
     deviceType?: DeviceType;
+    macroStore?: MacroStore;
+    onimportmacro?: (slotIndex: number, macro: MacroCommand) => void;
+    oneditmacro?: (slotIndex: number, macro: MacroCommand) => void;
+    onchange?: () => void;
   } = $props();
 
   let profile = $derived(getDeviceProfile(deviceType));
@@ -83,6 +92,7 @@
             slotlist.splice(targetIndex, 0, movedSlot);
 
             e.dataTransfer.dropEffect = "move";
+            onchange?.();
           }
         }
       }}
@@ -91,6 +101,20 @@
         >{profile.slotLabels[i] ?? `Slot ${i + 1}`}</span
       >
       <div class={["slot_body", i >= profile.slotCount && "unused"]}>
+        {#if macroStore && isMacroCommand(slot)}
+          {@const syncStatus = macroStore.getSyncStatus(slot)}
+          <div class="slot-toolbar">
+            <span class={["sync-badge", syncStatus]}>
+              {syncStatus === "synced" ? "同期" : "非同期"}
+            </span>
+            {#if syncStatus === "unsynced" && onimportmacro}
+              <button type="button" onclick={() => onimportmacro(i, slot)}>取り込み</button>
+            {/if}
+            {#if oneditmacro}
+              <button type="button" onclick={() => oneditmacro(i, slot)}>編集</button>
+            {/if}
+          </div>
+        {/if}
         <SlotView {slot}></SlotView>
       </div>
     </li>
@@ -121,7 +145,33 @@
     border: 1px solid rgba(0, 0, 0, 0.3);
     border-left: none;
     border-radius: 0px 4px 4px 0px;
-    padding: 1px 8px;
+    padding: 4px 8px;
+  }
+
+  .slot-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 4px;
+  }
+
+  .sync-badge {
+    font-size: 0.75rem;
+    padding: 1px 6px;
+    border-radius: 999px;
+    font-weight: 600;
+  }
+
+  .sync-badge.synced {
+    background-color: #dcfce7;
+    color: #166534;
+    border: 1px solid #86efac;
+  }
+
+  .sync-badge.unsynced {
+    background-color: #fef3c7;
+    color: #92400e;
+    border: 1px solid #fcd34d;
   }
 
   .unused {

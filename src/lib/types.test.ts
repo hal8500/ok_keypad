@@ -28,6 +28,15 @@ describe("config v2 types and compatibility", () => {
     expect(normalizeConfig(config, "keypad_12")).toEqual(config);
   });
 
+  it("normalizes null slots inside legacy or v2 arrays into empty strings", () => {
+    const withNull = normalizeConfig(["hello", null, { button: "a" }], "keypad_12");
+    expect(withNull).toEqual({
+      version: CONFIG_VERSION,
+      deviceType: "keypad_12",
+      slots: ["hello", "", { button: "a" }],
+    });
+  });
+
   it("rejects invalid root values safely", () => {
     expect(normalizeConfig(null)).toBeNull();
     expect(normalizeConfig({ version: 99, deviceType: "keypad_12", slots: [] })).toBeNull();

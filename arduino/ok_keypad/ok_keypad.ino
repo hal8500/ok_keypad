@@ -170,7 +170,8 @@ void resetConfig() {
   JSONVar config;
   config["version"] = 2;
   config["deviceType"] = DEVICE_TYPE_NAME;
-  config["slots"] = loadDefaultItemsJson();
+  JSONVar defaultSlots = loadDefaultItemsJson();
+  config["slots"] = defaultSlots;
 
   slotList.loadJson(config);
   saveConfigFile(config);

@@ -4,9 +4,13 @@ import {
   type DeviceType,
 } from "./device_profiles";
 import {
+  cloneMacroCommand,
   createDefaultConfig,
+  isMacroCommand,
   normalizeConfig,
   type DeviceConfig,
+  type MacroCommand,
+  type SlotCommand,
 } from "./types";
 
 export type ConnectedDeviceInfo = {
@@ -144,6 +148,9 @@ export class SerialClient {
   async onReceive(line: string) {
     console.log("> " + line);
     if (!line.startsWith("[") && !line.startsWith("{")) {
+      if (!line.startsWith("command >")) {
+        this.message = line;
+      }
       return;
     }
     try {
@@ -166,14 +173,17 @@ export class SerialClient {
       const normalized = normalizeConfig(parsed, fallbackType);
       if (normalized) {
         this.deviceConfig = normalized;
+        this.message = "config loaded";
       } else {
         console.log("invalid items");
         this.deviceConfig = null;
+        this.message = "invalid config format from device";
       }
     } catch (e) {
       console.log("failed to parse");
       console.log(e);
       this.deviceConfig = null;
+      this.message = "failed to parse device config";
     }
     this.edited = this.isDirty();
   }
@@ -210,7 +220,8 @@ export class SerialClient {
   }
 
   async saveConfigFromEditing() {
-    if (this.deviceConfig) {
+    if (this.currentPort) {
+      this.message = "writing config";
       const jsonPayload = JSON.stringify(this.editingConfig);
       await this.send(`set_json ${jsonPayload}\n`);
       await delay(100);
@@ -221,6 +232,33 @@ export class SerialClient {
 
   setDeviceType(deviceType: DeviceType) {
     this.editingConfig.deviceType = deviceType;
+    this.edited = this.isDirty();
+  }
+
+  assignSlot(slotIndex: number, command: SlotCommand) {
+    while (this.editingConfig.slots.length <= slotIndex) {
+      this.editingConfig.slots.push("");
+    }
+    this.editingConfig.slots[slotIndex] = JSON.parse(JSON.stringify(command)) as SlotCommand;
+    this.edited = this.isDirty();
+  }
+
+  syncUpdatedMacro(updated: MacroCommand, originalName: string) {
+    this.editingConfig.slots = this.editingConfig.slots.map((slot) => {
+      if (isMacroCommand(slot) && slot.name === originalName) {
+        return cloneMacroCommand(updated);
+      }
+      return slot;
+    });
+    this.edited = this.isDirty();
+  }
+
+  replaceEditingConfig(config: DeviceConfig) {
+    this.editingConfig = JSON.parse(JSON.stringify(config)) as DeviceConfig;
+    this.edited = this.isDirty();
+  }
+
+  refreshDirty() {
     this.edited = this.isDirty();
   }
 
