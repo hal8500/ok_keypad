@@ -215,9 +215,8 @@ void saveConfigFile(JSONVar &json) {
 }
 
 void printHelp() {
-  Serial.println(F(R"(
-ok_keypad v0.3.0
-commands
+  Serial.println(F("ok_keypad v" FIRMWARE_VERSION));
+  Serial.println(F(R"(commands
 - device_info :デバイスの種別と対応機能をJSONで返します。
 - list :現在のボタン割り当てを表示します。
 - list_json :現在の設定JSONを返します。

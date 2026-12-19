@@ -17,7 +17,7 @@
 #error "DEVICE_KEYPAD_12 または DEVICE_AUTO_KEY のどちらか一方を有効にしてください。"
 #endif
 
-#define FIRMWARE_VERSION "0.3.0"
+#define FIRMWARE_VERSION "2.0.0"
 
 #ifdef DEVICE_KEYPAD_12
 
