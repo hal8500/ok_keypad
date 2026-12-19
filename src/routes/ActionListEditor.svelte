@@ -6,8 +6,8 @@
     MOUSE_BUTTON_IDS,
     type ActionKind,
     type EditableAction,
-  } from "$lib/action_editor";
-  import { LED_PRESET_COLORS } from "$lib/types";
+  } from "#lib/action_editor.ts";
+  import { LED_PRESET_COLORS } from "#lib/types.ts";
 
   let {
     editableActions = $bindable(),

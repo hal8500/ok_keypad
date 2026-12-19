@@ -61,7 +61,7 @@ ok_keypad/
 │     └─ playground/+page.svelte # 開発実験用ページ
 ├─ .github/workflows/deploy.yml # main ブランチへのプッシュで GitHub Pages へ自動公開
 ├─ package.json
-└─ svelte.config.js           # @sveltejs/adapter-static 設定
+└─ vite.config.ts             # Vite / SvelteKit (@sveltejs/adapter-static) 設定
 ```
 
 ---

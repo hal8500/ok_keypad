@@ -1,9 +1,22 @@
 {
-  "extends": "./.svelte-kit/tsconfig.json",
+  "extends": "$app/tsconfig",
+  "include": [
+    "src",
+    "test",
+    "*"
+  ],
+  "exclude": [
+    "src/service-worker"
+  ],
+  "contentMappers": [
+    {
+      "package": "@sveltejs/ts-content-mapper"
+    }
+  ],
   "compilerOptions": {
     "target": "esnext",
     "module": "esnext",
-    "types": ["vite/client", "dom-serial"],
+    "types": ["vite/client", "dom-serial", "$app/types"],
     "allowJs": true,
     "checkJs": true,
     "esModuleInterop": true,

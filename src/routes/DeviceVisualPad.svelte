@@ -1,6 +1,6 @@
 <script lang="ts">
-  import type { DeviceType } from "$lib/device_profiles";
-  import { explainAction, isMacroCommand, type SlotCommand, type SlotList } from "$lib/types";
+  import type { DeviceType } from "#lib/device_profiles.ts";
+  import { explainAction, isMacroCommand, type SlotCommand, type SlotList } from "#lib/types.ts";
 
   let {
     deviceType,

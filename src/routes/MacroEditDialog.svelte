@@ -4,8 +4,8 @@
     toMacroAction,
     validateEditableActions,
     type EditableAction,
-  } from "$lib/action_editor";
-  import { cloneMacroCommand, type MacroCommand } from "$lib/types";
+  } from "#lib/action_editor.ts";
+  import { cloneMacroCommand, type MacroCommand } from "#lib/types.ts";
   import { onMount } from "svelte";
   import ActionListEditor from "./ActionListEditor.svelte";
 

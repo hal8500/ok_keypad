@@ -6,9 +6,9 @@
     toMacroAction,
     validateEditableActions,
     type EditableAction,
-  } from "$lib/action_editor";
-  import type { DeviceProfile } from "$lib/device_profiles";
-  import type { MacroStore } from "$lib/macro_store.svelte";
+  } from "#lib/action_editor.ts";
+  import type { DeviceProfile } from "#lib/device_profiles.ts";
+  import type { MacroStore } from "#lib/macro_store.svelte.ts";
   import {
     cloneMacroCommand,
     isButtonAssign,
@@ -18,7 +18,7 @@
     type MacroCommand,
     type MouseButtonIds,
     type SlotCommand,
-  } from "$lib/types";
+  } from "#lib/types.ts";
   import { onMount } from "svelte";
   import ActionListEditor from "./ActionListEditor.svelte";
 

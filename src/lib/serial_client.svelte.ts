@@ -103,8 +103,17 @@ export class SerialClient {
       return;
     }
 
+    const readable = this.currentPort.readable;
+    const writable = this.currentPort.writable;
+    if (!readable || !writable) {
+      await port.close().catch(() => {});
+      this.currentPort = null;
+      this.message = "serial port streams unavailable";
+      return;
+    }
+
     const textDecoder = new TextDecoderStream();
-    const readableStreamClosed = this.currentPort.readable.pipeTo(
+    const readableStreamClosed = readable.pipeTo(
       textDecoder.writable
     );
     const reader = textDecoder.readable
@@ -126,7 +135,7 @@ export class SerialClient {
 
     const textEncoder = new TextEncoderStream();
     const writableStreamClosed = textEncoder.readable.pipeTo(
-      this.currentPort.writable
+      writable
     );
     this.writer = textEncoder.writable.getWriter();
 

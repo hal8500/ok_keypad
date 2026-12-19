@@ -2,16 +2,16 @@
   import {
     DEVICE_PROFILES,
     type DeviceType,
-  } from "$lib/device_profiles";
-  import { MacroStore } from "$lib/macro_store.svelte";
-  import { SerialClient } from "$lib/serial_client.svelte";
+  } from "#lib/device_profiles.ts";
+  import { MacroStore } from "#lib/macro_store.svelte.ts";
+  import { SerialClient } from "#lib/serial_client.svelte.ts";
   import {
     cloneMacroCommand,
     normalizeConfig,
     validateConfigForDevice,
     type MacroCommand,
     type SlotCommand,
-  } from "$lib/types";
+  } from "#lib/types.ts";
   import { onDestroy, onMount } from "svelte";
   import DeviceVisualPad from "./DeviceVisualPad.svelte";
   import JsonEdit from "./JsonEdit.svelte";

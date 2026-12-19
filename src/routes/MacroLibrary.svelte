@@ -1,7 +1,7 @@
 <script lang="ts">
-  import type { DeviceProfile } from "$lib/device_profiles";
-  import type { MacroStore } from "$lib/macro_store.svelte";
-  import type { MacroCommand } from "$lib/types";
+  import type { DeviceProfile } from "#lib/device_profiles.ts";
+  import type { MacroStore } from "#lib/macro_store.svelte.ts";
+  import type { MacroCommand } from "#lib/types.ts";
   import SlotView from "./SlotView.svelte";
 
   let {

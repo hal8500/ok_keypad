@@ -1,6 +1,6 @@
 <script lang="ts">
-    import { browser } from "$app/environment";
-    import { KEY_TABLE } from "$lib/types";
+    import { browser } from "$app/env";
+    import { KEY_TABLE } from "#lib/types.ts";
 
     const ITEM_KEY = "pg_test_value";
     let ts_value: string | null = $state(null);

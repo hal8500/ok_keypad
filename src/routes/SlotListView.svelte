@@ -3,9 +3,9 @@
     DEFAULT_DEVICE_TYPE,
     getDeviceProfile,
     type DeviceType,
-  } from "$lib/device_profiles";
-  import type { MacroStore } from "$lib/macro_store.svelte";
-  import { isMacroCommand, type MacroCommand, type SlotCommand, type SlotList } from "$lib/types";
+  } from "#lib/device_profiles.ts";
+  import type { MacroStore } from "#lib/macro_store.svelte.ts";
+  import { isMacroCommand, type MacroCommand, type SlotCommand, type SlotList } from "#lib/types.ts";
   import SlotView from "./SlotView.svelte";
 
   let {

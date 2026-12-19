@@ -4,7 +4,7 @@
     isMacroCommand,
     type Actions,
     type SlotCommand,
-  } from "$lib/types";
+  } from "#lib/types.ts";
 
   let {
     slot,

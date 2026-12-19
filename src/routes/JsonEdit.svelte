@@ -1,13 +1,13 @@
 <script lang="ts">
   import { onDestroy, onMount } from "svelte";
-  import type * as Monaco from "monaco-editor/esm/vs/editor/editor.api";
-  import { browser } from "$app/environment";
+  import type * as Monaco from "monaco-editor";
+  import { browser } from "$app/env";
   let editor: Monaco.editor.IStandaloneCodeEditor;
   let monaco: typeof Monaco;
   let editorContainer: HTMLElement;
   let errorMessage: string | null = $state(null);
-  import schema from "$lib/config_schema.json";
-  import type { DeviceConfig } from "$lib/types";
+  import schema from "#lib/config_schema.json";
+  import type { DeviceConfig } from "#lib/types.ts";
 
   let {
     editingConfig,
@@ -23,7 +23,7 @@
     onMount(async () => {
       monaco = (await import("./monaco")).default;
       const modelUri = monaco.Uri.parse("a://ok_keypad.config.json");
-      monaco.languages.json.jsonDefaults.setDiagnosticsOptions({
+      monaco.json.jsonDefaults.setDiagnosticsOptions({
         validate: true,
         schemas: [
           {
