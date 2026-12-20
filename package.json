@@ -14,7 +14,7 @@
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
 		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
 		"test:unit": "vitest",
-		"test": "npm run test:unit -- --run",
+		"test": "vitest --run",
 		"schema": "typescript-json-schema ./src/lib/types.ts DeviceConfig --noExtraProps --required --out ./src/lib/config_schema.json"
 	},
 	"devDependencies": {

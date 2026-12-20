@@ -585,265 +585,276 @@ export function explainAction(action: Actions) {
 
 export const DEFAULT_SLOTS: SlotList = [
   {
-    "type": "hello world"
+    type: "hello world",
+    comment: "定型文入力（type）の基本例",
   },
   {
-    "button": "a"
+    button: "TAB",
+    comment: "単一キー割り当て（button）の基本例",
   },
   {
-    "button": "TAB"
+    click: "LEFT",
+    comment: "マウス左クリック（click）の基本例",
   },
   {
-    "name": "sample macro 2",
-    "description": "これは説明用のサンプルマクロです",
-    "actions": [
-      {
-        "press": "a"
-      },
-      {
-        "delay": 1000
-      },
-      {
-        "release": "ALL"
-      }
-    ]
+    name: "コピー (Ctrl+C)",
+    description: "選択した内容をコピーします",
+    actions: [
+      { press: "LEFT_CTRL" },
+      { press: "c" },
+      { release: "ALL" },
+    ],
   },
   {
-    "name": "PDFリーダーのインストール",
-    "actions": [
-      {
-        "press": "LEFT_GUI"
-      },
-      {
-        "press": "r"
-      },
-      {
-        "release": "ALL"
-      },
-      {
-        "delay": 500
-      },
-      {
-        "type": "cmd\n"
-      },
-      {
-        "delay": 2000
-      },
-      {
-        "type": "winget install adobe.acrobat.reader.64-bit\n"
-      }
-    ]
+    name: "貼り付け (Ctrl+V)",
+    description: "クリップボードの内容を貼り付けます",
+    actions: [
+      { press: "LEFT_CTRL" },
+      { press: "v" },
+      { release: "ALL" },
+    ],
   },
   {
-    "name": "Windows ドメイン参加",
-    "actions": [
-      {
-        "press": "LEFT_GUI"
-      },
-      {
-        "press": "r"
-      },
-      {
-        "release": "ALL"
-      },
-      {
-        "delay": 1000
-      },
-      {
-        "type": "sysdm.cpl\n"
-      },
-      {
-        "delay": 1500
-      },
-      {
-        "press": "LEFT_ALT"
-      },
-      {
-        "press": "c"
-      },
-      {
-        "release": "ALL"
-      },
-      {
-        "delay": 500
-      },
-      {
-        "press": "LEFT_ALT"
-      },
-      {
-        "press": "d"
-      },
-      {
-        "release": "ALL"
-      },
-      {
-        "delay": 500
-      },
-      {
-        "tap": " "
-      },
-      {
-        "tap": "TAB"
-      },
-      {
-        "type": "aaaaa.local\n"
-      }
-    ]
+    name: "値のみ貼り付け",
+    description: "書式なしでテキストを貼り付けます (Ctrl+Shift+V)",
+    actions: [
+      { press: "LEFT_CTRL" },
+      { press: "LEFT_SHIFT" },
+      { press: "v" },
+      { release: "ALL" },
+    ],
   },
   {
-    "name": "chrome setup: logon",
-    "description": "chromeのログオンの自動化",
-    "actions": [
-      {
-        "type": "test@example.com"
-      },
-      {
-        "tap": "RETURN"
-      },
-      {
-        "delay": 3000
-      },
-      {
-        "type": "password"
-      },
-    ]
+    name: "閉じたタブを復元",
+    description: "ブラウザで直前に閉じたタブを開き直します (Ctrl+Shift+T)",
+    actions: [
+      { press: "LEFT_CTRL" },
+      { press: "LEFT_SHIFT" },
+      { press: "t" },
+      { release: "ALL" },
+    ],
   },
   {
-    "name": "chrome setup: input ssid",
-    "description": "chromeの自動セットアップの無線接続部分",
-    "actions": [
-      {
-        "type": "test_ssid"
-      },
-      {
-        "tap": "TAB"
-      },
-      {
-        "tap": "p"
-      },
-      {
-        "tap": "TAB"
-      },
-      {
-        "type": "password"
-      },
-      {
-        "tap": "RETURN"
-      },
-      {
-        "delay": 5000
-      },
-      {
-        "tap": "TAB"
-      },
-      {
-        "tap": "RETURN"
-      },
-    ]
+    name: "画面ロック (Win+L)",
+    description: "Windows の画面を即座にロックします",
+    actions: [
+      { press: "LEFT_GUI" },
+      { press: "l" },
+      { release: "ALL" },
+    ],
   },
   {
-    "name": "chrome setup",
-    "description": "chromeのセットアップ自動化マクロ",
-    "actions": [
-      {
-        "tap": "ESC"
-      },
-      {
-        "tap": "RETURN"
-      },
-      {
-        "delay": 3000
-      },
-      {
-        "tap": "TAB"
-      },
-      {
-        "press": "DOWN_ARROW"
-      },
-      {
-        "delay": 1500
-      },
-      {
-        "release": "DOWN_ARROW"
-      },
-      {
-        "tap": "RETURN"
-      },
-      {
-        "delay": 500
-      },
-      {
-        "type": "test_ssid"
-      },
-      {
-        "tap": "TAB"
-      },
-      {
-        "tap": "p"
-      },
-      {
-        "tap": "TAB"
-      },
-      {
-        "type": "password"
-      },
-      {
-        "tap": "RETURN"
-      },
-      {
-        "delay": 5000
-      },
-      {
-        "tap": "TAB"
-      },
-      {
-        "tap": "RETURN"
-      },
-      {
-        "delay": 15000
-      },
-      {
-        "comment": "Chromebook の設定の選択",
-        "tap": "TAB"
-      },
-      {
-        "tap": "TAB"
-      },
-      {
-        "tap": "RETURN"
-      },
-      {
-        "delay": 3000
-      },
-      {
-        "tap": "ESC"
-      },
-      {
-        "type": "test@example.com"
-      },
-      {
-        "tap": "RETURN"
-      },
-      {
-        "delay": 3000
-      },
-      {
-        "type": "password"
-      },
-      {
-        "tap": "TAB"
-      },
-      {
-        "tap": "TAB"
-      },
-      {
-        "tap": "TAB"
-      },
-      {
-        "tap": "TAB"
-      }
-    ]
-  }
+    name: "会議ミュート切替",
+    description: "Teams などのマイクミュートを切り替えます (Ctrl+Shift+M)",
+    actions: [
+      { press: "LEFT_CTRL" },
+      { press: "LEFT_SHIFT" },
+      { press: "m" },
+      { release: "ALL" },
+    ],
+  },
+];
+
+export const SAMPLE_MACROS: MacroCommand[] = [
+  // A. 日常の PC 操作・ブラウザ効率化
+  {
+    name: "閉じたタブを復元",
+    description: "ブラウザで直前に閉じたタブを開き直します (Ctrl+Shift+T)",
+    actions: [
+      { press: "LEFT_CTRL" },
+      { press: "LEFT_SHIFT" },
+      { press: "t" },
+      { release: "ALL" },
+    ],
+  },
+  {
+    name: "値のみ貼り付け",
+    description: "書式なしでテキストを貼り付けます (Ctrl+Shift+V)",
+    actions: [
+      { press: "LEFT_CTRL" },
+      { press: "LEFT_SHIFT" },
+      { press: "v" },
+      { release: "ALL" },
+    ],
+  },
+  {
+    name: "会議ミュート切替",
+    description: "Teams などのマイクミュートを切り替えます (Ctrl+Shift+M)",
+    actions: [
+      { press: "LEFT_CTRL" },
+      { press: "LEFT_SHIFT" },
+      { press: "m" },
+      { release: "ALL" },
+    ],
+  },
+  {
+    name: "画面ロック (Win+L)",
+    description: "Windows の画面を即座にロックします",
+    actions: [
+      { press: "LEFT_GUI" },
+      { press: "l" },
+      { release: "ALL" },
+    ],
+  },
+  {
+    name: "タスクマネージャー起動",
+    description: "タスクマネージャーを直接開きます (Ctrl+Shift+ESC)",
+    actions: [
+      { press: "LEFT_CTRL" },
+      { press: "LEFT_SHIFT" },
+      { press: "ESC" },
+      { release: "ALL" },
+    ],
+  },
+  {
+    name: "定型コマンド入力 (git status)",
+    description: "よく使うコマンドや定型パスを一発入力するテンプレート",
+    actions: [
+      { type: "git status\n", comment: "用途に合わせて文字列を書き換えて利用" },
+    ],
+  },
+
+  // B. 新機能（NeoPixel LED・マウス動作）活用
+  {
+    name: "Auto Key ステータス通知付き実行",
+    description: "auto_key の NeoPixel LED で進行状況を示しながら処理を行う見本",
+    actions: [
+      { led: "cyan", comment: "開始サイン（シアン）" },
+      { delay: 1000 },
+      { type: "echo step1: started\n" },
+      { led: "yellow", comment: "処理中サイン（イエロー）" },
+      { delay: 1500 },
+      { type: "echo step2: completed\n" },
+      { led: "green", comment: "完了サイン（グリーン）" },
+      { delay: 1500 },
+      { led: "off", comment: "消灯" },
+    ],
+  },
+  {
+    name: "スリープ抑止（マウス微移動＋LED）",
+    description: "カーソルをわずかに往復させてスリープを防ぎます",
+    actions: [
+      { led: "blue", comment: "動作中LED" },
+      { move: { x: 2, y: 0 } },
+      { delay: 300 },
+      { move: { x: -2, y: 0 } },
+      { led: "off" },
+    ],
+  },
+
+  // C. キッティング / 初期設定自動化
+  {
+    name: "Windows 診断・情報確認",
+    description: "Win+R から PowerShell を開き、ホスト名と IP 情報を表示します",
+    actions: [
+      { press: "LEFT_GUI" },
+      { press: "r" },
+      { release: "ALL" },
+      { delay: 500 },
+      { type: "powershell\n" },
+      { delay: 1200 },
+      { type: "hostname; ipconfig\n" },
+    ],
+  },
+  {
+    name: "PDFリーダーのインストール",
+    description: "Win+R -> cmd から winget で Adobe Acrobat Reader を導入します",
+    actions: [
+      { press: "LEFT_GUI" },
+      { press: "r" },
+      { release: "ALL" },
+      { delay: 500 },
+      { type: "cmd\n" },
+      { delay: 2000 },
+      { type: "winget install adobe.acrobat.reader.64-bit\n" },
+    ],
+  },
+  {
+    name: "Windows ドメイン参加",
+    description: "sysdm.cpl からドメイン参加画面を開き、ドメイン名を入力します",
+    actions: [
+      { press: "LEFT_GUI" },
+      { press: "r" },
+      { release: "ALL" },
+      { delay: 1000 },
+      { type: "sysdm.cpl\n" },
+      { delay: 1500 },
+      { press: "LEFT_ALT" },
+      { press: "c" },
+      { release: "ALL" },
+      { delay: 500 },
+      { press: "LEFT_ALT" },
+      { press: "d" },
+      { release: "ALL" },
+      { delay: 500 },
+      { tap: " " },
+      { tap: "TAB" },
+      { type: "example.local\n" },
+    ],
+  },
+  {
+    name: "chrome setup: logon",
+    description: "Chromebook のログオン画面で ID・パスワードを入力します",
+    actions: [
+      { type: "user@example.com" },
+      { tap: "RETURN" },
+      { delay: 3000 },
+      { type: "password" },
+    ],
+  },
+  {
+    name: "chrome setup: input ssid",
+    description: "Chromebook 初期セットアップ時の Wi-Fi (SSID/パスフレーズ) 入力例",
+    actions: [
+      { type: "your_ssid" },
+      { tap: "TAB" },
+      { tap: "p" },
+      { tap: "TAB" },
+      { type: "password" },
+      { tap: "RETURN" },
+      { delay: 5000 },
+      { tap: "TAB" },
+      { tap: "RETURN" },
+    ],
+  },
+  {
+    name: "chrome setup",
+    description: "Chromebook の初期セットアップ一連の自動化サンプル",
+    actions: [
+      { tap: "ESC" },
+      { tap: "RETURN" },
+      { delay: 3000 },
+      { tap: "TAB" },
+      { press: "DOWN_ARROW" },
+      { delay: 1500 },
+      { release: "DOWN_ARROW" },
+      { tap: "RETURN" },
+      { delay: 500 },
+      { type: "your_ssid" },
+      { tap: "TAB" },
+      { tap: "p" },
+      { tap: "TAB" },
+      { type: "password" },
+      { tap: "RETURN" },
+      { delay: 5000 },
+      { tap: "TAB" },
+      { tap: "RETURN" },
+      { delay: 15000 },
+      { comment: "Chromebook の設定の選択", tap: "TAB" },
+      { tap: "TAB" },
+      { tap: "RETURN" },
+      { delay: 3000 },
+      { tap: "ESC" },
+      { type: "user@example.com" },
+      { tap: "RETURN" },
+      { delay: 3000 },
+      { type: "password" },
+      { tap: "TAB" },
+      { tap: "TAB" },
+      { tap: "TAB" },
+      { tap: "TAB" },
+    ],
+  },
 ];
 
 export const KEY_TABLE = {
@@ -923,12 +934,12 @@ export const KEY_TABLE = {
 export const DEFAULT_AUTO_KEY_SLOTS: SlotList = [
   {
     name: "auto_key sample",
-    description: "起動時に1回だけ自動実行するサンプルマクロ",
+    description: "起動時に1回だけ自動実行し、LED色で状態を示すサンプルマクロ",
     actions: [
-      { led: "green" },
+      { led: "green", comment: "実行開始を緑色LEDで通知" },
       { type: "hello from auto_key" },
       { delay: 500 },
-      { led: "off" },
+      { led: "off", comment: "完了後に消灯" },
     ],
   },
 ];

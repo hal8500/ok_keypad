@@ -1,8 +1,8 @@
 import {
   areMacroCommandsEqual,
   cloneMacroCommand,
-  DEFAULT_SLOTS,
   isMacroCommand,
+  SAMPLE_MACROS,
   type MacroCommand,
 } from "./types";
 
@@ -153,13 +153,13 @@ export class MacroStore {
   }
 
   /**
-   * DEFAULT_SLOTS に含まれるサンプルマクロのうち未登録のものを追加する。
+   * SAMPLE_MACROS に含まれるサンプルマクロのうち未登録のものを追加する。
    */
   seedSampleMacros(): number {
     let added = 0;
-    for (const slot of DEFAULT_SLOTS) {
-      if (isMacroCommand(slot) && !this.findByName(slot.name)) {
-        this.macros.push(cloneMacroCommand(slot));
+    for (const macro of SAMPLE_MACROS) {
+      if (isMacroCommand(macro) && !this.findByName(macro.name)) {
+        this.macros.push(cloneMacroCommand(macro));
         added += 1;
       }
     }

@@ -164,34 +164,24 @@ arduino-cli compile --fqbn rp2040:rp2040:waveshare_rp2040_one --build-property b
 
 ## Webアプリのローカル開発・テスト
 
-Svelte 5 + SvelteKit + TypeScript + Vite + Vitest で構成されています。
+Svelte 5 + SvelteKit 3 + TypeScript + Vite + Vitest で構成され、パッケージ管理・実行環境に **Bun** を使用しています。
 
 ```bash
 # 依存パッケージのインストール
-npm install
+bun install
 
 # 開発サーバ起動
-npm run dev
+bun run dev
 
 # 型チェック
-npm run check
+bun run check
 
-# ユニットテスト実行
-npm test
+# ユニットテスト実行（※ bun test ではなく bun run test を使用）
+bun run test
 
 # JSON Schema の再生成 (src/lib/types.ts -> src/lib/config_schema.json)
-npm run schema
+bun run schema
 
 # 本番ビルド (build/ へ静的出力)
-npm run build
-```
-
-※ ローカルで `bun` のみをお使いの場合（PATH に `node` が無い環境）は、以下のように `node_modules` 内のスクリプトを `bun` で直接実行できます：
-
-```powershell
-bun node_modules/vite/bin/vite.js dev
-bun node_modules/@sveltejs/kit/svelte-kit.js sync
-bun node_modules/svelte-check/bin/svelte-check --tsconfig ./tsconfig.json
-bun node_modules/vitest/vitest.mjs run
-bun node_modules/vite/bin/vite.js build
+bun run build
 ```

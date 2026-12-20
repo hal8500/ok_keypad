@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MacroStore, MACRO_STORAGE_KEY, type StorageLike } from "./macro_store.svelte";
-import type { MacroCommand } from "./types";
+import { SAMPLE_MACROS, type MacroCommand } from "./types";
 
 function createMemoryStorage(): StorageLike & { data: Record<string, string> } {
   const data: Record<string, string> = {};
@@ -67,5 +67,16 @@ describe("MacroStore", () => {
     const store2 = new MacroStore(createMemoryStorage());
     expect(store2.importJson(exported, "merge")).toEqual({ added: 1, updated: 0 });
     expect(store2.findByName("hello")?.actions).toEqual([{ led: "green" }]);
+  });
+
+  it("seeds SAMPLE_MACROS idempotently", () => {
+    const store = new MacroStore(createMemoryStorage());
+    const firstAdded = store.seedSampleMacros();
+    expect(firstAdded).toBe(SAMPLE_MACROS.length);
+    expect(store.macros).toHaveLength(SAMPLE_MACROS.length);
+
+    const secondAdded = store.seedSampleMacros();
+    expect(secondAdded).toBe(0);
+    expect(store.macros).toHaveLength(SAMPLE_MACROS.length);
   });
 });
