@@ -17,15 +17,22 @@
   import JsonEdit from "./JsonEdit.svelte";
   import MacroEditDialog from "./MacroEditDialog.svelte";
   import MacroLibrary from "./MacroLibrary.svelte";
+  import SerialConsole from "./SerialConsole.svelte";
   import SlotEditDialog from "./SlotEditDialog.svelte";
   import SlotListView from "./SlotListView.svelte";
   import SlotView from "./SlotView.svelte";
+  import TestBenchDialog from "./TestBenchDialog.svelte";
 
   const serialClient = new SerialClient();
   const macroStore = new MacroStore();
 
   let showEditor = $state(false);
-  let showDeviceConfigCompare = $state(false);
+  let showSerialConsole = $state(false);
+  let showTestBench = $state(false);
+  let workbenchView = $state<"editing" | "device">("editing");
+  let testBenchInitialSource = $state<"editing" | "device">("editing");
+  let testBenchInitialSlotIndex = $state(0);
+  let testBenchDraft: { label: string; command: SlotCommand } | null = $state(null);
   let selectedSlotIndex = $state(0);
   let dialog: HTMLDialogElement;
   let configImportInput: HTMLInputElement;
@@ -42,9 +49,40 @@
 
   let activeProfile = $derived(DEVICE_PROFILES[serialClient.editingConfig.deviceType]);
   let editingWarnings = $derived(validateConfigForDevice(serialClient.editingConfig));
+  let isConnected = $derived(serialClient.currentPort !== null);
+  let connectedDeviceProfile = $derived(
+    serialClient.deviceConfig
+      ? DEVICE_PROFILES[serialClient.deviceConfig.deviceType]
+      : serialClient.connectedDeviceInfo
+        ? DEVICE_PROFILES[serialClient.connectedDeviceInfo.deviceType]
+        : null,
+  );
+  let comparableDeviceSlots = $derived(
+    serialClient.deviceSyncState === "diff" || serialClient.deviceSyncState === "synced"
+      ? serialClient.deviceConfig?.slots
+      : undefined,
+  );
+  let canViewDevice = $derived(isConnected && serialClient.deviceConfig !== null);
+  let displayedTheme = $derived<"editing" | "device">(
+    workbenchView === "device" && canViewDevice ? "device" : "editing",
+  );
+  let displayedProfile = $derived(
+    displayedTheme === "device" && connectedDeviceProfile ? connectedDeviceProfile : activeProfile,
+  );
+  let displayedSlots = $derived(
+    displayedTheme === "device" && serialClient.deviceConfig
+      ? serialClient.deviceConfig.slots
+      : serialClient.editingConfig.slots,
+  );
 
   $effect(() => {
-    if (selectedSlotIndex >= activeProfile.slotCount) {
+    if (workbenchView === "device" && !canViewDevice) {
+      workbenchView = "editing";
+    }
+  });
+
+  $effect(() => {
+    if (selectedSlotIndex >= displayedProfile.slotCount) {
       selectedSlotIndex = 0;
     }
   });
@@ -65,6 +103,43 @@
       slotIndex,
       slot: JSON.parse(JSON.stringify(current)) as SlotCommand,
     };
+  }
+
+  function openTestBench(
+    slotIndex: number = selectedSlotIndex,
+    draft: { label: string; command: SlotCommand } | null = null,
+    source: "editing" | "device" = displayedTheme,
+  ) {
+    const targetLimit =
+      source === "device" && connectedDeviceProfile
+        ? connectedDeviceProfile.slotCount
+        : activeProfile.slotCount;
+    testBenchInitialSource = source;
+    testBenchInitialSlotIndex = slotIndex >= 0 && slotIndex < targetLimit ? slotIndex : 0;
+    testBenchDraft = draft;
+    showTestBench = true;
+  }
+
+  async function handleExecTempCommand(command: SlotCommand) {
+    const ok = await serialClient.execTempCommand(command);
+    if (ok) {
+      uiNotice = "編集中の内容をフラッシュ書き込みなしで一時実行しました (exec_json)。";
+    }
+  }
+
+  async function handleRunSlot(slotIndex: number) {
+    const ok = await serialClient.runSlot(slotIndex);
+    if (ok) {
+      const targetProfile = connectedDeviceProfile ?? activeProfile;
+      uiNotice = `実機の設定の ${targetProfile.slotLabels[slotIndex] ?? `Slot ${slotIndex + 1}`} を実行しました (run ${slotIndex + 1})。`;
+    }
+  }
+
+  async function handleCancelExecution() {
+    const ok = await serialClient.cancelExecution();
+    if (ok) {
+      uiNotice = "実行停止コマンド (cancel) を送信しました。";
+    }
   }
 
   function handleExportConfig() {
@@ -169,8 +244,8 @@
       <h1>ok_keypad</h1>
       <span class="subtitle">Hardware Workbench</span>
       {#if serialClient.connectedDeviceInfo}
-        <span class="device-badge">
-          接続中: {DEVICE_PROFILES[serialClient.connectedDeviceInfo.deviceType].displayName}
+        <span class="device-badge connected">
+          実機接続中: {DEVICE_PROFILES[serialClient.connectedDeviceInfo.deviceType].displayName}
           {#if serialClient.connectedDeviceInfo.firmwareVersion}
             v{serialClient.connectedDeviceInfo.firmwareVersion}
           {/if}
@@ -178,8 +253,12 @@
       {:else}
         <span class="device-badge disconnected">未接続</span>
       {/if}
-      {#if serialClient.edited}
-        <span class="dirty-badge">未書込の変更あり</span>
+      {#if serialClient.deviceSyncState === "synced"}
+        <span class="sync-state-badge synced">実機と一致 ✓</span>
+      {:else if serialClient.deviceSyncState === "diff"}
+        <span class="sync-state-badge diff">実機と差分あり</span>
+      {:else if serialClient.deviceSyncState === "device_mismatch"}
+        <span class="sync-state-badge diff">接続中の実機とデバイス種別が異なります</span>
       {/if}
     </div>
 
@@ -214,22 +293,33 @@
       </label>
       <button
         type="button"
+        class="import-device-btn"
         disabled={serialClient.deviceConfig == null}
-        onclick={() => serialClient.loadConfigToEditing()}
+        onclick={() => {
+          serialClient.loadConfigToEditing();
+          workbenchView = "editing";
+        }}
       >
-        ▶ 機器から取り込む
+        実機から読込
       </button>
       <button
         type="button"
-        class="primary-btn"
+        class={["write-device-btn", serialClient.deviceSyncState === "diff" && "needs-write"]}
         disabled={serialClient.currentPort == null}
         onclick={() => serialClient.saveConfigFromEditing()}
       >
-        ◀ 機器へ書き込む
+        設定を書込
       </button>
     </div>
 
     <div class="toolbar-group">
+      <button
+        type="button"
+        class="testbench-open-btn"
+        onclick={() => openTestBench(selectedSlotIndex)}
+      >
+        入力テスト画面
+      </button>
       <button
         type="button"
         onclick={() => {
@@ -256,16 +346,30 @@
 
   <div class="status-strip">
     <span>通信ログ: <code>{serialClient.message || "ready"}</code></span>
-    <button
-      type="button"
-      class="link-btn"
-      onclick={() => {
-        showDeviceConfigCompare = !showDeviceConfigCompare;
-      }}
-    >
-      {showDeviceConfigCompare ? "▼ 機器の現在設定を隠す" : "▶ 機器の現在設定を比較表示"}
-    </button>
+    <div class="status-actions">
+      <button
+        type="button"
+        class="link-btn"
+        onclick={() => {
+          showSerialConsole = !showSerialConsole;
+        }}
+      >
+        {showSerialConsole
+          ? "▼ シリアルコンソールを隠す"
+          : `▶ シリアルコンソールを開く (${serialClient.logs.length})`}
+      </button>
+    </div>
   </div>
+
+  {#if showSerialConsole}
+    <SerialConsole
+      logs={serialClient.logs}
+      connected={isConnected}
+      {selectedSlotIndex}
+      onsend={(cmd) => serialClient.sendCommand(cmd)}
+      onclear={() => serialClient.clearLogs()}
+    />
+  {/if}
 
   {#if uiNotice}
     <p class="ui-notice">{uiNotice}</p>
@@ -278,67 +382,137 @@
     </ul>
   {/if}
 
+  <section class={["view-switch-bar", `theme-${displayedTheme}`]}>
+    <div class="view-switcher" role="tablist" aria-label="表示対象の切り替え">
+      <button
+        type="button"
+        class={["view-tab", "editing-tab", displayedTheme === "editing" && "active"]}
+        onclick={() => {
+          workbenchView = "editing";
+        }}
+      >
+        ブラウザ編集中
+      </button>
+      <button
+        type="button"
+        class={["view-tab", "device-tab", displayedTheme === "device" && "active"]}
+        disabled={!canViewDevice}
+        title={canViewDevice
+          ? "実機の設定を表示します（読み取り専用）"
+          : "デバイスに接続すると実機の設定を確認できます"}
+        onclick={() => {
+          workbenchView = "device";
+        }}
+      >
+        実機の設定
+      </button>
+    </div>
+    <span class="view-switch-hint">
+      {#if displayedTheme === "device"}
+        実機の設定を表示中（読み取り専用） — 編集する場合は「実機から読込」または「ブラウザ編集中」へ切り替えてください
+      {:else}
+        ブラウザ上の編集中設定を表示中 — 変更後に「設定を書込」で接続中の実機へ展開できます
+      {/if}
+    </span>
+  </section>
+
   <main class="workbench-grid">
-    <section class="pad-panel">
-      <h2>デバイスレイアウト</h2>
+    <section class={["pad-panel", `theme-${displayedTheme}`]}>
+      <div class="panel-heading">
+        <h2>デバイスレイアウト</h2>
+        <span class={["scope-badge", displayedTheme]}>
+          {displayedTheme === "device" ? "実機の設定" : "ブラウザ編集中"}
+        </span>
+      </div>
       <DeviceVisualPad
-        deviceType={serialClient.editingConfig.deviceType}
-        slots={serialClient.editingConfig.slots}
+        deviceType={displayedProfile.type}
+        slots={displayedSlots}
         {selectedSlotIndex}
+        theme={displayedTheme}
+        hint={displayedTheme === "device"
+          ? "クリックで実機の設定のスロット内容を確認できます（読み取り専用）"
+          : "クリックでスロット選択・ダブルクリックで編集ダイアログを開きます"}
+        keyTitle={displayedTheme === "device"
+          ? "クリックで内容を確認"
+          : "クリックで選択 / ダブルクリックで編集"}
         onselect={(idx) => {
           selectedSlotIndex = idx;
         }}
-        onedit={(idx) => {
-          selectedSlotIndex = idx;
-          openSlotEditor(idx);
-        }}
+        onedit={displayedTheme === "editing"
+          ? (idx) => {
+              selectedSlotIndex = idx;
+              openSlotEditor(idx);
+            }
+          : undefined}
       />
 
-      <div class="selected-inspector">
+      <div class={["selected-inspector", displayedTheme]}>
         <div class="inspector-head">
-          <strong>{activeProfile.slotLabels[selectedSlotIndex] ?? `Slot ${selectedSlotIndex + 1}`}</strong>
-          <button type="button" class="primary-btn" onclick={() => openSlotEditor(selectedSlotIndex)}>
-            このスロットを編集
-          </button>
+          <strong>{displayedProfile.slotLabels[selectedSlotIndex] ?? `Slot ${selectedSlotIndex + 1}`}</strong>
+          {#if displayedTheme === "editing"}
+            <button type="button" class="primary-btn" onclick={() => openSlotEditor(selectedSlotIndex)}>
+              このスロットを編集
+            </button>
+          {:else}
+            <button
+              type="button"
+              class="import-device-btn"
+              onclick={() => {
+                serialClient.loadConfigToEditing();
+                workbenchView = "editing";
+              }}
+            >
+              実機から読込して編集
+            </button>
+          {/if}
         </div>
         <div class="inspector-body">
           <SlotView
-            slot={serialClient.editingConfig.slots[selectedSlotIndex] ?? ""}
+            slot={displayedSlots[selectedSlotIndex] ?? ""}
             defaultExpanded={true}
           />
         </div>
       </div>
     </section>
 
-    <section class="slots-panel">
-      <h2>編集中の全スロット ({activeProfile.displayName})</h2>
-      <SlotListView
-        slotlist={serialClient.editingConfig.slots}
-        deviceType={serialClient.editingConfig.deviceType}
-        draggable={true}
-        {macroStore}
-        {selectedSlotIndex}
-        onselectslot={(idx) => {
-          selectedSlotIndex = idx;
-        }}
-        onimportmacro={handleImportSlotMacro}
-        oneditslot={(slotIndex) => openSlotEditor(slotIndex)}
-        onchange={() => serialClient.refreshDirty()}
-      />
-
-      {#if showDeviceConfigCompare}
-        <div class="compare-box">
-          <h3>実機の現在の設定</h3>
-          {#if serialClient.deviceConfig}
-            <SlotListView
-              slotlist={serialClient.deviceConfig.slots}
-              deviceType={serialClient.deviceConfig.deviceType}
-              draggable={false}
-            />
-          {:else}
-            <p class="muted">未接続または設定未取得</p>
-          {/if}
-        </div>
+    <section class={["slots-panel", `theme-${displayedTheme}`]}>
+      <div class="panel-heading">
+        <h2>
+          {displayedTheme === "device"
+            ? `実機の設定の全スロット (${displayedProfile.displayName})`
+            : `編集中の全スロット (${displayedProfile.displayName})`}
+        </h2>
+        <span class={["scope-badge", displayedTheme]}>
+          {displayedTheme === "device" ? "実機の設定" : "ブラウザ編集中"}
+        </span>
+      </div>
+      {#if displayedTheme === "editing"}
+        <SlotListView
+          slotlist={serialClient.editingConfig.slots}
+          deviceType={serialClient.editingConfig.deviceType}
+          draggable={true}
+          {macroStore}
+          deviceSlots={comparableDeviceSlots}
+          theme="editing"
+          {selectedSlotIndex}
+          onselectslot={(idx) => {
+            selectedSlotIndex = idx;
+          }}
+          onimportmacro={handleImportSlotMacro}
+          oneditslot={(slotIndex) => openSlotEditor(slotIndex)}
+          onchange={() => serialClient.refreshDirty()}
+        />
+      {:else if serialClient.deviceConfig}
+        <SlotListView
+          slotlist={serialClient.deviceConfig.slots}
+          deviceType={serialClient.deviceConfig.deviceType}
+          theme="device"
+          draggable={false}
+          {selectedSlotIndex}
+          onselectslot={(idx) => {
+            selectedSlotIndex = idx;
+          }}
+        />
       {/if}
     </section>
   </main>
@@ -402,6 +576,12 @@
     macro={macroDialogState.macro}
     isNew={macroDialogState.isNew}
     onsave={handleSaveMacroDialog}
+    ontestdraft={(draft) => {
+      openTestBench(selectedSlotIndex, {
+        label: `マクロ編集: ${draft.name}`,
+        command: draft,
+      });
+    }}
     onduplicate={handleDuplicateFromDialog}
     oncancel={() => {
       macroDialogState = null;
@@ -423,8 +603,37 @@
       uiNotice = `Slot ${slotDialogState!.slotIndex + 1} を更新しました。`;
       slotDialogState = null;
     }}
+    ontestdraft={(draft) => {
+      const targetIdx = slotDialogState!.slotIndex;
+      openTestBench(targetIdx, {
+        label: `${activeProfile.slotLabels[targetIdx] ?? `Slot ${targetIdx + 1}`} の編集内容`,
+        command: draft,
+      });
+    }}
     oncancel={() => {
       slotDialogState = null;
+    }}
+  />
+{/if}
+
+{#if showTestBench}
+  <TestBenchDialog
+    editingProfile={activeProfile}
+    editingSlots={serialClient.editingConfig.slots}
+    deviceProfile={connectedDeviceProfile}
+    deviceSlots={serialClient.deviceConfig?.slots ?? null}
+    draftTest={testBenchDraft}
+    initialSource={testBenchInitialSource}
+    initialSlotIndex={testBenchInitialSlotIndex}
+    connected={isConnected}
+    deviceSyncState={serialClient.deviceSyncState}
+    serialLogs={serialClient.logs}
+    onexecjson={(cmd) => handleExecTempCommand(cmd)}
+    onrunslot={(idx) => handleRunSlot(idx)}
+    onstop={() => handleCancelExecution()}
+    onclose={() => {
+      showTestBench = false;
+      testBenchDraft = null;
     }}
   />
 {/if}
@@ -472,22 +681,33 @@
   .device-badge {
     padding: 2px 10px;
     border-radius: 999px;
-    background: #dbeafe;
-    color: #1e40af;
     font-size: 0.8rem;
     font-weight: 600;
+  }
+  .device-badge.connected {
+    background: #e5f0e9;
+    color: #264d38;
+    border: 1px solid #9bbda8;
   }
   .device-badge.disconnected {
     background: #e2e8f0;
     color: #475569;
   }
-  .dirty-badge {
+  .sync-state-badge {
     padding: 2px 10px;
     border-radius: 999px;
-    background: #fef3c7;
-    color: #92400e;
     font-size: 0.8rem;
     font-weight: 600;
+  }
+  .sync-state-badge.synced {
+    background: #eef5f0;
+    color: #2f5a42;
+    border: 1px solid #8eb39d;
+  }
+  .sync-state-badge.diff {
+    background: #fef3c7;
+    color: #92400e;
+    border: 1px solid #f59e0b;
   }
   .connection-actions {
     display: flex;
@@ -519,9 +739,32 @@
     padding: 4px 10px;
     cursor: pointer;
   }
-  .primary-btn:disabled {
+  .primary-btn:disabled,
+  .import-device-btn:disabled,
+  .write-device-btn:disabled {
     opacity: 0.45;
     cursor: not-allowed;
+  }
+  .import-device-btn {
+    background-color: #3b6e52;
+    color: white;
+    border: 1px solid #2f5a42;
+    border-radius: 6px;
+    padding: 4px 10px;
+    cursor: pointer;
+    font-weight: 600;
+  }
+  .write-device-btn {
+    background-color: #2563eb;
+    color: white;
+    border: 1px solid #1d4ed8;
+    border-radius: 6px;
+    padding: 4px 10px;
+    cursor: pointer;
+    font-weight: 600;
+  }
+  .write-device-btn.needs-write {
+    box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.45);
   }
   .danger-btn {
     background-color: #fee2e2;
@@ -529,6 +772,15 @@
     border: 1px solid #fca5a5;
     border-radius: 6px;
     padding: 4px 10px;
+  }
+  .testbench-open-btn {
+    background-color: #eff6ff;
+    color: #1d4ed8;
+    border: 1px solid #93c5fd;
+    border-radius: 6px;
+    padding: 4px 10px;
+    cursor: pointer;
+    font-weight: 600;
   }
   .status-strip {
     display: flex;
@@ -539,6 +791,12 @@
     color: #475569;
     flex-wrap: wrap;
     gap: 8px;
+  }
+  .status-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
   }
   .link-btn {
     background: transparent;
@@ -558,40 +816,118 @@
       grid-template-columns: 1fr;
     }
   }
+  .view-switch-bar {
+    background: #f8fbff;
+    border: 1px solid #bfdbfe;
+    border-radius: 10px;
+    padding: 8px 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+  }
+  .view-switch-bar.theme-device {
+    background: #f4f8f5;
+    border-color: #b7d0c0;
+  }
+  .view-switcher {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .view-tab {
+    padding: 5px 12px;
+    border-radius: 7px;
+    border: 1px solid #cbd5e1;
+    background: white;
+    color: #334155;
+    font-size: 0.84rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+  }
+  .view-tab.editing-tab.active {
+    background: #2563eb;
+    border-color: #1d4ed8;
+    color: white;
+  }
+  .view-tab.device-tab.active {
+    background: #3b6e52;
+    border-color: #2f5a42;
+    color: white;
+  }
+  .view-tab:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  .view-switch-hint {
+    font-size: 0.8rem;
+    color: #475569;
+  }
   .pad-panel,
   .slots-panel {
     background: white;
     border: 1px solid #cbd5e1;
     border-radius: 10px;
     padding: 12px;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+  }
+  .pad-panel.theme-editing,
+  .slots-panel.theme-editing {
+    background: #f8fbff;
+    border: 2px solid #93c5fd;
+  }
+  .pad-panel.theme-device,
+  .slots-panel.theme-device {
+    background: #f4f8f5;
+    border: 2px solid #7ca38c;
+  }
+  .panel-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+    flex-wrap: wrap;
   }
   .pad-panel h2,
   .slots-panel h2 {
-    margin: 0 0 10px 0;
+    margin: 0;
     font-size: 1.05rem;
+  }
+  .scope-badge {
+    font-size: 0.74rem;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-weight: 700;
+  }
+  .scope-badge.editing {
+    background: #dbeafe;
+    color: #1e40af;
+    border: 1px solid #93c5fd;
+  }
+  .scope-badge.device {
+    background: #e5f0e9;
+    color: #264d38;
+    border: 1px solid #9bbda8;
   }
   .selected-inspector {
     margin-top: 12px;
-    border: 1px solid #cbd5e1;
+    border: 1px solid #bfdbfe;
     border-radius: 8px;
     padding: 10px;
-    background: #f8fafc;
+    background: white;
+  }
+  .selected-inspector.device {
+    border-color: #b7d0c0;
   }
   .inspector-head {
     display: flex;
     justify-content: space-between;
     align-items: center;
     margin-bottom: 8px;
-  }
-  .compare-box {
-    margin-top: 14px;
-    padding-top: 12px;
-    border-top: 1px dashed #cbd5e1;
-  }
-  .compare-box h3 {
-    margin: 0 0 8px 0;
-    font-size: 0.95rem;
-    color: #334155;
   }
   .hidden-input {
     display: none;

@@ -13,6 +13,8 @@
     draggable,
     deviceType = DEFAULT_DEVICE_TYPE,
     macroStore,
+    deviceSlots,
+    theme = "editing",
     selectedSlotIndex,
     onselectslot,
     onimportmacro,
@@ -23,12 +25,19 @@
     draggable: boolean;
     deviceType?: DeviceType;
     macroStore?: MacroStore;
+    deviceSlots?: SlotList;
+    theme?: "editing" | "device";
     selectedSlotIndex?: number;
     onselectslot?: (slotIndex: number) => void;
     onimportmacro?: (slotIndex: number, macro: MacroCommand) => void;
     oneditslot?: (slotIndex: number, slot: SlotCommand) => void;
     onchange?: () => void;
   } = $props();
+
+  function isDifferentFromDevice(slot: SlotCommand, index: number): boolean {
+    if (!deviceSlots || index >= profile.slotCount) return false;
+    return JSON.stringify(slot ?? "") !== JSON.stringify(deviceSlots[index] ?? "");
+  }
 
   let profile = $derived(getDeviceProfile(deviceType));
   let expandCommand: { expanded: boolean; seq: number } | null = $state(null);
@@ -110,21 +119,25 @@
     >
       <button
         type="button"
-        class={["mark", i >= profile.slotCount && "unused"]}
+        class={["mark", theme, i >= profile.slotCount && "unused"]}
         onclick={() => onselectslot?.(i)}
       >
         {profile.slotLabels[i] ?? `Slot ${i + 1}`}
       </button>
-      <div class={["slot_body", i >= profile.slotCount && "unused"]}>
-        {#if (macroStore && isMacroCommand(slot)) || oneditslot}
+      <div class={["slot_body", theme, i >= profile.slotCount && "unused"]}>
+        {#if (macroStore && isMacroCommand(slot)) || oneditslot || isDifferentFromDevice(slot, i)}
           <div class="slot-toolbar">
+            {#if isDifferentFromDevice(slot, i)}
+              <span class="device-diff-badge">実機と差分あり</span>
+            {/if}
             {#if macroStore && isMacroCommand(slot)}
               {@const syncStatus = macroStore.getSyncStatus(slot)}
-              <span class={["sync-badge", syncStatus]}>
-                {syncStatus === "synced" ? "同期" : "非同期"}
-              </span>
-              {#if syncStatus === "unsynced" && onimportmacro}
-                <button type="button" onclick={() => onimportmacro(i, slot)}>取り込み</button>
+              {#if syncStatus === "synced"}
+                <span class="browser-saved-badge">ブラウザに保存済</span>
+              {:else if onimportmacro}
+                <button type="button" onclick={() => onimportmacro(i, slot)}>
+                  ブラウザへ保存
+                </button>
               {/if}
             {/if}
             {#if oneditslot}
@@ -159,13 +172,19 @@
   }
 
   .mark {
-    border: 1px solid rgba(0, 0, 0, 0.3);
+    border: 1px solid #93c5fd;
     border-radius: 4px 0px 0px 4px;
     padding: 1px 6px;
-    background-color: rgb(247, 239, 208);
+    background-color: #eff6ff;
+    color: #1e3a8a;
     cursor: pointer;
     font: inherit;
     min-width: 96px;
+  }
+  .mark.device {
+    border-color: #9bbda8;
+    background-color: #eef5f0;
+    color: #264d38;
   }
   li.selected-row .mark {
     background-color: #dbeafe;
@@ -173,43 +192,57 @@
     color: #1e3a8a;
     font-weight: 600;
   }
+  li.selected-row .mark.device {
+    background-color: #dcebe1;
+    border-color: #3b6e52;
+    color: #1e3f2d;
+  }
   li.selected-row .slot_body {
     border-color: #2563eb;
+  }
+  li.selected-row .slot_body.device {
+    border-color: #3b6e52;
   }
 
   .slot_body {
     margin-left: 0px;
     background-color: white;
-    border: 1px solid rgba(0, 0, 0, 0.3);
+    border: 1px solid #bfdbfe;
     border-left: none;
     border-radius: 0px 4px 4px 0px;
     padding: 4px 8px;
+  }
+  .slot_body.device {
+    border-color: #b7d0c0;
+    background-color: #fbfdfb;
   }
 
   .slot-toolbar {
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: 6px;
     margin-bottom: 4px;
   }
 
-  .sync-badge {
-    font-size: 0.75rem;
-    padding: 1px 6px;
+  .browser-saved-badge {
+    font-size: 0.74rem;
+    padding: 1px 7px;
     border-radius: 999px;
     font-weight: 600;
+    background-color: #eff6ff;
+    color: #1d4ed8;
+    border: 1px solid #bfdbfe;
   }
 
-  .sync-badge.synced {
-    background-color: #dcfce7;
-    color: #166534;
-    border: 1px solid #86efac;
-  }
-
-  .sync-badge.unsynced {
+  .device-diff-badge {
+    font-size: 0.74rem;
+    padding: 1px 7px;
+    border-radius: 999px;
+    font-weight: 600;
     background-color: #fef3c7;
     color: #92400e;
-    border: 1px solid #fcd34d;
+    border: 1px solid #f59e0b;
   }
 
   .unused {

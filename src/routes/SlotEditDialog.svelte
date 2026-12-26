@@ -30,6 +30,7 @@
     profile,
     macroStore,
     onsave,
+    ontestdraft,
     oncancel,
   }: {
     slotIndex: number;
@@ -37,6 +38,7 @@
     profile: DeviceProfile;
     macroStore: MacroStore;
     onsave: (updated: SlotCommand, savedMacro?: MacroCommand) => void;
+    ontestdraft?: (draft: SlotCommand) => void;
     oncancel: () => void;
   } = $props();
 
@@ -105,46 +107,42 @@
     saveToLibrary = true;
   }
 
-  function handleSave() {
+  function buildSlotResult(): { updated: SlotCommand; savedMacro?: MacroCommand } | null {
     errorMessage = null;
 
     if (mode === "empty") {
-      onsave("");
-      return;
+      return { updated: "" };
     }
     if (mode === "type") {
-      onsave({ type: typeText });
-      return;
+      return { updated: { type: typeText } };
     }
     if (mode === "button") {
       if (!profile.supportsButtonAssign) {
         errorMessage = `${profile.displayName} ではボタン割り当ては使用できません。`;
-        return;
+        return null;
       }
       const trimmed = buttonKey.trim();
       if (!trimmed) {
         errorMessage = "割り当てる文字、KEY_ID、またはマウスボタンを入力してください。";
-        return;
+        return null;
       }
-      onsave({ button: trimmed } as SlotCommand);
-      return;
+      return { updated: { button: trimmed } as SlotCommand };
     }
     if (mode === "click") {
-      onsave({ click: clickButton });
-      return;
+      return { updated: { click: clickButton } };
     }
 
     const actionErr = validateEditableActions(editableActions);
     if (actionErr) {
       errorMessage = actionErr;
-      return;
+      return null;
     }
 
     const actions = editableActions.map(toMacroAction);
     const trimmedMacroName = macroName.trim();
     if (saveToLibrary && !trimmedMacroName) {
       errorMessage = "ライブラリに保存する場合はマクロ名を入力してください。";
-      return;
+      return null;
     }
 
     if (trimmedMacroName) {
@@ -155,11 +153,23 @@
       if (macroDescription.trim()) {
         cmd.description = macroDescription.trim();
       }
-      onsave(cmd, saveToLibrary ? cmd : undefined);
-      return;
+      return { updated: cmd, savedMacro: saveToLibrary ? cmd : undefined };
     }
 
-    onsave(actions);
+    return { updated: actions };
+  }
+
+  function handleSave() {
+    const built = buildSlotResult();
+    if (!built) return;
+    onsave(built.updated, built.savedMacro);
+  }
+
+  function handleTestDraft() {
+    if (!ontestdraft) return;
+    const built = buildSlotResult();
+    if (!built) return;
+    ontestdraft(built.updated);
   }
 
   onMount(() => {
@@ -175,6 +185,16 @@
   <header>
     <h2>{profile.slotLabels[slotIndex] ?? `Slot ${slotIndex + 1}`} の編集</h2>
     <div class="header-buttons">
+      {#if ontestdraft}
+        <button
+          type="button"
+          class="test-btn"
+          title="適用やフラッシュ書き込みをせず、現在の入力内容を実機で試します"
+          onclick={handleTestDraft}
+        >
+          ▶ テスト画面で試す
+        </button>
+      {/if}
       <button type="button" class="primary" onclick={handleSave}>適用</button>
       <button type="button" onclick={oncancel}>キャンセル</button>
     </div>
@@ -331,6 +351,15 @@
     border: 1px solid #124894;
     padding: 4px 12px;
     border-radius: 4px;
+  }
+  .test-btn {
+    background-color: #eff6ff;
+    color: #1d4ed8;
+    border: 1px solid #93c5fd;
+    padding: 4px 10px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-weight: 600;
   }
   .error-banner {
     padding: 8px 12px;

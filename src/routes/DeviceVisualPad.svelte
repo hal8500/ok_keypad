@@ -6,14 +6,20 @@
     deviceType,
     slots,
     selectedSlotIndex = 0,
+    theme = "editing",
+    hint = "クリックでスロット選択・ダブルクリックで編集ダイアログを開きます",
+    keyTitle = "クリックで選択 / ダブルクリックで編集",
     onselect,
     onedit,
   }: {
     deviceType: DeviceType;
     slots: SlotList;
     selectedSlotIndex?: number;
+    theme?: "editing" | "device";
+    hint?: string;
+    keyTitle?: string;
     onselect: (slotIndex: number) => void;
-    onedit: (slotIndex: number) => void;
+    onedit?: (slotIndex: number) => void;
   } = $props();
 
   const KEYPAD_FIXED_LABELS: Record<string, string> = {
@@ -32,7 +38,7 @@
   }
 </script>
 
-<div class="visual-pad">
+<div class={["visual-pad", `theme-${theme}`]}>
   {#if deviceType === "keypad_12"}
     <div class="keypad-chassis">
       <div class="chassis-label">AE_KEYPAD 4×3 (RP2040)</div>
@@ -43,8 +49,8 @@
             type="button"
             class={["key-cap", selectedSlotIndex === idx && "selected"]}
             onclick={() => onselect(idx)}
-            ondblclick={() => onedit(idx)}
-            title="クリックで選択 / ダブルクリックで編集"
+            ondblclick={() => onedit?.(idx)}
+            title={keyTitle}
           >
             <span class="key-num">{idx + 1}</span>
             <span class="key-summary">{getSlotSummary(slot)}</span>
@@ -68,7 +74,8 @@
           type="button"
           class={["key-cap auto-slot", selectedSlotIndex === 0 && "selected"]}
           onclick={() => onselect(0)}
-          ondblclick={() => onedit(0)}
+          ondblclick={() => onedit?.(0)}
+          title={keyTitle}
         >
           <span class="key-num">Slot 1 (起動時自動実行)</span>
           <span class="key-summary">{getSlotSummary(slots[0])}</span>
@@ -76,7 +83,9 @@
       </div>
     </div>
   {/if}
-  <p class="hint">クリックでスロット選択・ダブルクリックで編集ダイアログを開きます</p>
+  {#if hint}
+    <p class="hint">{hint}</p>
+  {/if}
 </div>
 
 <style>
@@ -90,17 +99,25 @@
     background: #1e293b;
     padding: 14px;
     border-radius: 12px;
-    border: 2px solid #334155;
+    border: 2px solid #3b82f6;
     width: 100%;
     max-width: 340px;
     box-sizing: border-box;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+  }
+  .visual-pad.theme-device .keypad-chassis {
+    background: #1f3329;
+    border-color: #5b8a70;
   }
   .chassis-label {
     font-size: 0.75rem;
-    color: #94a3b8;
+    color: #93c5fd;
     text-align: center;
     margin-bottom: 10px;
     letter-spacing: 0.04em;
+  }
+  .visual-pad.theme-device .chassis-label {
+    color: #b7d3c2;
   }
   .keypad-grid {
     display: grid;
@@ -131,11 +148,24 @@
     background: #eff6ff;
     box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.25);
   }
+  .visual-pad.theme-device .key-cap:hover {
+    border-color: #4f7f65;
+  }
+  .visual-pad.theme-device .key-cap.selected {
+    border-color: #3b6e52;
+    background: #eef5f0;
+    box-shadow: 0 0 0 3px rgba(59, 110, 82, 0.24);
+  }
   .key-cap.fixed {
     background: #334155;
     border-color: #475569;
     color: #cbd5e1;
     cursor: default;
+  }
+  .visual-pad.theme-device .key-cap.fixed {
+    background: #2c4438;
+    border-color: #436654;
+    color: #d3e5da;
   }
   .key-cap.fixed:hover {
     transform: none;
@@ -179,7 +209,7 @@
   .dongle-body {
     width: 100%;
     background: #1e293b;
-    border: 2px solid #334155;
+    border: 2px solid #3b82f6;
     border-radius: 10px;
     padding: 14px;
     box-sizing: border-box;
@@ -187,6 +217,11 @@
     flex-direction: column;
     gap: 10px;
     align-items: center;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+  }
+  .visual-pad.theme-device .dongle-body {
+    background: #1f3329;
+    border-color: #5b8a70;
   }
   .led-indicator {
     padding: 2px 10px;

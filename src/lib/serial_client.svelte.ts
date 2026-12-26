@@ -13,6 +13,27 @@ import {
   type SlotCommand,
 } from "./types";
 
+export type SerialLogDirection = "tx" | "rx" | "system";
+
+export type DeviceSyncState = "disconnected" | "device_mismatch" | "synced" | "diff";
+
+export type SerialLogEntry = {
+  id: number;
+  timestamp: string;
+  direction: SerialLogDirection;
+  text: string;
+};
+
+export const MAX_SERIAL_LOGS = 200;
+
+function formatLogTimestamp(date: Date = new Date()): string {
+  const hh = String(date.getHours()).padStart(2, "0");
+  const mm = String(date.getMinutes()).padStart(2, "0");
+  const ss = String(date.getSeconds()).padStart(2, "0");
+  const ms = String(date.getMilliseconds()).padStart(3, "0");
+  return `${hh}:${mm}:${ss}.${ms}`;
+}
+
 export type ConnectedDeviceInfo = {
   deviceType: DeviceType;
   slotCount: number;
@@ -38,7 +59,7 @@ class LineBreakTransformer implements Transformer<string, string> {
 
   transform(chunk: string, controller: TransformStreamDefaultController) {
     this.chunks += chunk;
-    const lines = this.chunks.split("\r\n");
+    const lines = this.chunks.split(/\r?\n/);
     this.chunks = lines.pop() ?? "";
     lines.forEach((line) => controller.enqueue(line));
   }
@@ -60,9 +81,26 @@ export class SerialClient {
     auto_key: createDefaultConfig("auto_key"),
   });
   edited: boolean = $state(false);
+  logs: SerialLogEntry[] = $state([]);
   writer: WritableStreamDefaultWriter<string> | null = null;
 
+  private nextLogId = 1;
   closer: (() => Promise<void>) | null = null;
+
+  appendLog(direction: SerialLogDirection, text: string) {
+    const entry: SerialLogEntry = {
+      id: this.nextLogId++,
+      timestamp: formatLogTimestamp(),
+      direction,
+      text,
+    };
+    const next = [...this.logs, entry];
+    this.logs = next.length > MAX_SERIAL_LOGS ? next.slice(next.length - MAX_SERIAL_LOGS) : next;
+  }
+
+  clearLogs() {
+    this.logs = [];
+  }
 
   get editingConfig(): DeviceConfig {
     return this.editingConfigs[this.activeDeviceType];
@@ -71,6 +109,16 @@ export class SerialClient {
   set editingConfig(config: DeviceConfig) {
     this.activeDeviceType = config.deviceType;
     this.editingConfigs[config.deviceType] = config;
+  }
+
+  get deviceSyncState(): DeviceSyncState {
+    if (!this.currentPort || !this.deviceConfig) {
+      return "disconnected";
+    }
+    if (this.deviceConfig.deviceType !== this.activeDeviceType) {
+      return "device_mismatch";
+    }
+    return this.edited ? "diff" : "synced";
   }
 
   async reloadPorts() {
@@ -97,9 +145,11 @@ export class SerialClient {
       await port.open({ baudRate: 9600 });
       this.currentPort = port;
       this.message = "port connected";
+      this.appendLog("system", "シリアルポートに接続しました (9600 bps)");
     } catch (e) {
       console.log(e);
       this.message = "failed to connect serial port";
+      this.appendLog("system", "シリアルポートへの接続に失敗しました");
       return;
     }
 
@@ -165,10 +215,12 @@ export class SerialClient {
     this.deviceConfig = null;
     this.edited = false;
     this.closer = null;
+    this.appendLog("system", "シリアルポートを切断しました");
   }
 
   async onReceive(line: string) {
     console.log("> " + line);
+    this.appendLog("rx", line);
     if (!line.startsWith("[") && !line.startsWith("{")) {
       if (!line.startsWith("command >")) {
         this.message = line;
@@ -213,7 +265,49 @@ export class SerialClient {
   async send(text: string) {
     if (this.writer === null) return null;
     console.log("< " + text);
+    const lines = text.replace(/\r?\n$/, "").split(/\r?\n/);
+    for (const line of lines) {
+      if (line.length > 0) {
+        this.appendLog("tx", line);
+      }
+    }
     await this.writer.write(text);
+  }
+
+  async sendCommand(rawCommand: string): Promise<boolean> {
+    if (this.writer === null) return false;
+    const sanitized = rawCommand.replace(/[\r\n]+/g, " ").trim();
+    if (!sanitized) return false;
+    await this.send(`${sanitized}\n`);
+    return true;
+  }
+
+  async runSlot(slotIndex: number): Promise<boolean> {
+    if (!Number.isInteger(slotIndex) || slotIndex < 0) return false;
+    if (this.writer === null) return false;
+    this.message = `running slot ${slotIndex + 1}`;
+    return await this.sendCommand(`run ${slotIndex + 1}`);
+  }
+
+  async execTempCommand(command: SlotCommand): Promise<boolean> {
+    if (this.writer === null) return false;
+    const payload = JSON.stringify(command);
+    this.message = "executing temp command";
+    return await this.sendCommand(`exec_json ${payload}`);
+  }
+
+  async saveAndRunSlot(slotIndex: number): Promise<boolean> {
+    if (this.currentPort === null || this.writer === null) return false;
+    if (!Number.isInteger(slotIndex) || slotIndex < 0) return false;
+    await this.saveConfigFromEditing();
+    await delay(100);
+    return await this.runSlot(slotIndex);
+  }
+
+  async cancelExecution(): Promise<boolean> {
+    if (this.writer === null) return false;
+    this.message = "canceling execution";
+    return await this.sendCommand("cancel");
   }
 
   async requestDeviceInfo() {
