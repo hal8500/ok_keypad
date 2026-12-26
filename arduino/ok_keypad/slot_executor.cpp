@@ -538,6 +538,16 @@ bool SlotList::update() {
       }
     }
   }
+  if (tempSlot_ != nullptr) {
+    if (tempSlot_->isActive()) {
+      tempSlot_->exec();
+    }
+    if (tempSlot_->isActive()) {
+      executing_ = true;
+    } else {
+      tempSlot_.reset();
+    }
+  }
   if (!executing_) {
     deviceLedOff();
   }
@@ -574,6 +584,78 @@ void SlotList::onRelease(size_t slotIndex) {
   }
 }
 
+bool SlotList::runSlot(size_t slotIndex) {
+  if (size_ <= slotIndex) {
+    return false;
+  }
+  if (slots_[slotIndex] == nullptr) {
+    Serial.print("slot[");
+    Serial.print(slotIndex + 1);
+    Serial.println("] is empty");
+    return false;
+  }
+
+  if (slots_[slotIndex]->isHoldButton()) {
+    // シリアル経由で button 割当を実行すると離上されないため、安全に単発押下・離上する
+    deviceLedSetRunningDefault();
+    slots_[slotIndex]->onPress();
+    delay(20);
+    slots_[slotIndex]->onRelease();
+    deviceLedOff();
+    Serial.print("triggered button slot[");
+    Serial.print(slotIndex + 1);
+    Serial.println("]");
+    return true;
+  }
+
+  onPress(slotIndex);
+  Serial.print("running slot[");
+  Serial.print(slotIndex + 1);
+  Serial.println("]");
+  return true;
+}
+
+bool SlotList::execTempJson(JSONVar &json) {
+  cancel();
+
+  String jsonType = JSON.typeof(json);
+  if (jsonType == "null" || jsonType == "undefined") {
+    Serial.println("temp slot is empty");
+    return false;
+  }
+  if (jsonType == "string" && ((String)json).length() == 0) {
+    Serial.println("temp slot is empty");
+    return false;
+  }
+
+  std::unique_ptr<Bindable> cmd = buildSlotCommand(json);
+  if (cmd == nullptr) {
+    Serial.println("invalid exec_json payload");
+    return false;
+  }
+
+  if (cmd->isHoldButton()) {
+    deviceLedSetRunningDefault();
+    cmd->onPress();
+    delay(20);
+    cmd->onRelease();
+    deviceLedOff();
+    Serial.println("triggered temp button");
+    return true;
+  }
+
+  tempSlot_ = std::move(cmd);
+  tempSlot_->onPress();
+  if (tempSlot_->isActive()) {
+    executing_ = true;
+    deviceLedSetRunningDefault();
+  } else {
+    tempSlot_.reset();
+  }
+  Serial.println("executing temp json");
+  return true;
+}
+
 void SlotList::cancel() {
 #ifdef SLOT_EXECUTOR_DEBUG
   Serial.println("slotlist cancel ");
@@ -584,6 +666,12 @@ void SlotList::cancel() {
         slots_[i]->cancel();
       }
     }
+  }
+  if (tempSlot_ != nullptr) {
+    if (tempSlot_->isActive()) {
+      tempSlot_->cancel();
+    }
+    tempSlot_.reset();
   }
   executing_ = false;
   deviceLedOff();

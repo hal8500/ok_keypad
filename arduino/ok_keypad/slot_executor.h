@@ -48,6 +48,9 @@ public:
   virtual bool isActive() {
     return false;
   };
+  virtual bool isHoldButton() const {
+    return false;
+  };
 };
 
 class TypeAction : public Executable {
@@ -388,6 +391,9 @@ public:
   void onPress() override;
   void onRelease() override;
   bool isActive() override;
+  bool isHoldButton() const override {
+    return true;
+  }
   bool exec() override;
   void cancel() override;
   void printDescription() override;
@@ -397,6 +403,7 @@ class SlotList {
 private:
   size_t size_;
   std::unique_ptr<std::unique_ptr<Bindable>[]> slots_;
+  std::unique_ptr<Bindable> tempSlot_;
   bool executing_ = false;
 
 public:
@@ -410,6 +417,8 @@ public:
   bool update();
   void onPress(size_t slotIndex);
   void onRelease(size_t slotIndex);
+  bool runSlot(size_t slotIndex);
+  bool execTempJson(JSONVar &json);
   void cancel();
 
   void printDescription();

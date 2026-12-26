@@ -17,6 +17,8 @@ SlotList slotList(NUM_SLOTS);
 void loadConfig();
 void resetConfig();
 void handleCommand(String &command);
+void runSlotCommand(String &command);
+void execTempJsonCommand(String &command);
 void setSlotText(String &command);
 void setJson(String &command);
 String validateConfigJson(JSONVar &json);
@@ -57,6 +59,12 @@ void handleCommand(String &command) {
     setSlotText(command);
   } else if (command.startsWith("set_json ")) {
     setJson(command);
+  } else if (command.startsWith("exec_json ")) {
+    execTempJsonCommand(command);
+  } else if (command == "run" || command.startsWith("run ")) {
+    runSlotCommand(command);
+  } else if (command == "cancel") {
+    Serial.println("canceled");
   } else if (command == "list") {
     listSlots();
   } else if (command == "list_json") {
@@ -67,7 +75,56 @@ void handleCommand(String &command) {
     resetConfig();
   } else if (command == "help") {
     printHelp();
+  } else if (command.length() > 0) {
+    Serial.print("unknown command: ");
+    Serial.println(command);
   }
+}
+
+void runSlotCommand(String &command) {
+  int slotNum = 1;
+  if (command.startsWith("run ")) {
+    String arg = command.substring(4);
+    arg.trim();
+    bool validNumber = arg.length() > 0;
+    for (size_t i = 0; i < arg.length(); i++) {
+      if (!isDigit(arg[i])) {
+        validNumber = false;
+        break;
+      }
+    }
+    if (!validNumber) {
+      Serial.print("invalid slot: ");
+      Serial.println(arg);
+      return;
+    }
+    slotNum = arg.toInt();
+  }
+
+  if (slotNum < 1 || (int)NUM_SLOTS < slotNum) {
+    Serial.print("out of slots: ");
+    Serial.println(slotNum);
+    return;
+  }
+
+  slotList.runSlot((size_t)(slotNum - 1));
+}
+
+void execTempJsonCommand(String &command) {
+  String json_str = command.substring(10);
+  json_str.trim();
+  if (json_str.length() == 0) {
+    Serial.println("invalid exec_json payload");
+    return;
+  }
+
+  JSONVar json = JSON.parse(json_str);
+  if (JSON.typeof(json) == "undefined") {
+    Serial.println("invalid json");
+    return;
+  }
+
+  slotList.execTempJson(json);
 }
 
 void setSlotText(String &command) {
@@ -222,6 +279,9 @@ void printHelp() {
 - list_json :現在の設定JSONを返します。
 - set [slot] [text] :slot番号が押されたときにtextを印字するように設定します。
 - set_json [json] :設定JSONを保存して適用します。
+- exec_json [json] :1スロット分のJSONを保存せずにRAM上で1回テスト実行します。
+- run [slot] :指定したslot番号（省略時は1）をテスト実行します。
+- cancel :実行中のマクロやLED表示を停止します。
 - init :初期設定にリセットします。
 - help :このメッセージを表示します。
   )"));
