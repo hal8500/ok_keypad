@@ -8,7 +8,8 @@
 
 namespace {
 
-Adafruit_NeoPixel pixels(1, NEO_PIX_PIN, NEO_GRB + NEO_KHZ800);
+// Waveshare RP2040-One / RP2350-One オンボード WS2812 は RGB 順
+Adafruit_NeoPixel pixels(1, NEO_PIX_PIN, NEO_RGB + NEO_KHZ800);
 bool hasLedState = false;
 uint32_t prevColor = 0;
 
